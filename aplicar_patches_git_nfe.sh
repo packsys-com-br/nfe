@@ -277,8 +277,13 @@ show_available_changes() {
     fi
     echo ""
     echo -e "${COLOR_BLUE}  --- Alterações disponíveis (v${LOCAL_VERSION_CLEAN} -> v${LATEST_TAG}) ---${COLOR_RESET}"
-    git log --oneline --no-decorate --no-merges "v${LOCAL_VERSION_CLEAN}..v${LATEST_TAG}" \
+    # Ordena pelo número do PR (#1231) em ordem crescente: mais antigo em cima, mais
+    # recente embaixo. Commits sem número de PR ficam no final, em ordem cronológica.
+    git log --oneline --no-decorate --no-merges --reverse "v${LOCAL_VERSION_CLEAN}..v${LATEST_TAG}" \
         | grep -vE '\[maven-release-plugin\]' \
+        | awk '{ k = 999999999; if (match($0, /#[0-9]+[^#]*$/)) k = substr($0, RSTART + 1) + 0; print k "\t" $0 }' \
+        | sort -s -n -t $'\t' -k1,1 \
+        | cut -f2- \
         | sed 's/^/    /'
     TOTAL_COMMITS=$(git rev-list --count "v${LOCAL_VERSION_CLEAN}..v${LATEST_TAG}")
     echo -e "    ${COLOR_YELLOW}(${TOTAL_COMMITS} commits no total; commits automáticos de release ocultados)${COLOR_RESET}"
@@ -351,7 +356,8 @@ show_open_pull_requests() {
     [[ -z "$REPO_PATH" ]] && REPO_PATH=$(echo "${UPSTREAM_REPO_URL}" | sed -E 's|^https://github.com/||; s|\.git$||')
     [[ "$TOTAL_PRS" -ge 100 ]] && TOTAL_PRS="100+"
     echo -e "${COLOR_BLUE}  --- Pull Requests abertos em ${REPO_PATH}: ${TOTAL_PRS} ---${COLOR_RESET}"
-    echo "$API_JSON" | jq -r '.[] | "    #\(.number) \(.title)  (\(.user.login), \(.created_at[:10]))"'
+    # Ordena pelo número do PR em ordem crescente: mais antigo em cima, mais recente embaixo
+    echo "$API_JSON" | jq -r 'sort_by(.number) | .[] | "    #\(.number) \(.title)  (\(.user.login), \(.created_at[:10]))"'
     echo -e "    ${COLOR_YELLOW}(Ainda em análise pela Fincatto: não estão no master e podem ser alterados ou recusados.)${COLOR_RESET}"
 }
 
