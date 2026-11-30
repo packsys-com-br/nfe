@@ -279,24 +279,31 @@ show_available_changes() {
     echo -e "${COLOR_BLUE}  --- Alterações disponíveis (v${LOCAL_VERSION_CLEAN} -> v${LATEST_TAG}) ---${COLOR_RESET}"
     # Ordena pelo número do PR (#1231) em ordem crescente: mais antigo em cima, mais
     # recente embaixo. Commits sem número de PR ficam no final, em ordem cronológica.
-    # O "(#1231)" do final da mensagem é movido para logo após o hash do commit.
-    git log --oneline --no-decorate --no-merges --reverse "v${LOCAL_VERSION_CLEAN}..v${LATEST_TAG}" \
+    # Colunas: hash, "(#1231)" (retirado do final da mensagem), "(autor)", "(dd/mm/aaaa)"
+    # (data em que o commit entrou no upstream) e a mensagem, alinhadas pela maior largura.
+    git log --date=format:'%d/%m/%Y' --format='%h%x09%s%x09%an%x09%cd' --no-merges --reverse "v${LOCAL_VERSION_CLEAN}..v${LATEST_TAG}" \
         | grep -vE '\[maven-release-plugin\]' \
-        | awk '{
-            k = 999999999; linha = $0
-            if (match(linha, /\(#[0-9]+\)[^#]*$/)) {
-                pr = substr(linha, RSTART, RLENGTH); sub(/\).*/, ")", pr)
+        | awk -F '\t' '{
+            k = 999999999; msg = $2; pr = ""
+            if (match(msg, /\(#[0-9]+\)[^#]*$/)) {
+                pr = substr(msg, RSTART, RLENGTH); sub(/\).*/, ")", pr)
                 k = substr(pr, 3) + 0
-                msg = substr(linha, 1, RSTART - 1) substr(linha, RSTART + length(pr))
+                msg = substr(msg, 1, RSTART - 1) substr(msg, RSTART + length(pr))
                 sub(/ +$/, "", msg)
-                msg = substr(msg, length($1) + 2)
-                linha = $1 " " pr " " msg
             }
-            print k "\t" linha
+            print k "\t" $1 "\t" pr "\t(" $3 ")\t(" $4 ")\t" msg
         }' \
         | sort -s -n -t $'\t' -k1,1 \
         | cut -f2- \
-        | sed 's/^/    /'
+        | awk -F '\t' '{
+            hash[NR] = $1; pr[NR] = $2; aut[NR] = $3; dt[NR] = $4; msg[NR] = $5
+            if (length($2) > wp) wp = length($2)
+            if (length($3) > wa) wa = length($3)
+        }
+        END {
+            for (i = 1; i <= NR; i++)
+                printf "    %s %-*s %-*s %s %s\n", hash[i], wp, pr[i], wa, aut[i], dt[i], msg[i]
+        }'
     TOTAL_COMMITS=$(git rev-list --count "v${LOCAL_VERSION_CLEAN}..v${LATEST_TAG}")
     echo -e "    ${COLOR_YELLOW}(${TOTAL_COMMITS} commits no total; commits automáticos de release ocultados)${COLOR_RESET}"
     show_unreleased_changes
@@ -368,8 +375,17 @@ show_open_pull_requests() {
     [[ -z "$REPO_PATH" ]] && REPO_PATH=$(echo "${UPSTREAM_REPO_URL}" | sed -E 's|^https://github.com/||; s|\.git$||')
     [[ "$TOTAL_PRS" -ge 100 ]] && TOTAL_PRS="100+"
     echo -e "${COLOR_BLUE}  --- Pull Requests abertos em ${REPO_PATH}: ${TOTAL_PRS} ---${COLOR_RESET}"
-    # Ordena pelo número do PR em ordem crescente: mais antigo em cima, mais recente embaixo
-    echo "$API_JSON" | jq -r 'sort_by(.number) | .[] | "    (#\(.number)) \(.title)  (\(.user.login), \(.created_at[:10]))"'
+    # Ordena pelo número do PR em ordem crescente: mais antigo em cima, mais recente embaixo.
+    # Colunas: "(#número)", "(autor)", "(dd/mm/aaaa)" (data de abertura) e o título,
+    # alinhadas pela maior largura.
+    echo "$API_JSON" | jq -r '
+        sort_by(.number)
+        | map({pr: "(#\(.number))", aut: "(\(.user.login))",
+                dt: "(\(.created_at[:10] | split("-") | reverse | join("/")))", titulo: .title})
+        | (map(.pr | length) | max) as $wp
+        | (map(.aut | length) | max) as $wa
+        | .[]
+        | "    \(.pr)\(" " * ($wp - (.pr | length) + 1))\(.aut)\(" " * ($wa - (.aut | length) + 1))\(.dt) \(.titulo)"'
     echo -e "    ${COLOR_YELLOW}(Ainda em análise pela Fincatto: não estão no master e podem ser alterados ou recusados.)${COLOR_RESET}"
 }
 
