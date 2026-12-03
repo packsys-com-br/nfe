@@ -47,7 +47,14 @@
 # Passos que continuam manuais: compilar o fork e os projetos consumidores na
 # IDE, testar a emissão das NF-es e fazer commit/push nos projetos consumidores.
 #
-# Uso: ./aplicar_patches_git_nfe.sh   (em terminal interativo, na raiz do fork)
+# 4. Só com --cronograma (não roda na execução normal): mostra as Notas Técnicas
+#    da NF-e publicadas no Portal Nacional da NF-e (nome, data, assunto e link do
+#    PDF), indicando se cada NT já está na sua branch, no upstream ou em Pull
+#    Request aberto, e o cronograma da Reforma Tributária (próximas datas da
+#    NF-e/NFC-e, página da Receita Federal).
+#
+# Uso: ./aplicar_patches_git_nfe.sh                (em terminal interativo, na raiz do fork)
+#      ./aplicar_patches_git_nfe.sh --cronograma   (só o cronograma e as Notas Técnicas)
 #
 
 set -e
@@ -68,6 +75,14 @@ PROJETOS_DIRS=(
     "/Users/ericgravescamollez/Dev/Projects/NetBeansProjects/bwWeb_aws-git"
 )
 PROJETO_NFE_PROPERTY="nfe.version"
+
+# Cronograma da Reforma Tributária e Notas Técnicas (ver show_cronograma_nts).
+# Só é exibido com: ./aplicar_patches_git_nfe.sh --cronograma
+CRONOGRAMA_URL="https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria-do-consumo/orientacoes-da-reforma-tributaria/cronograma"
+CRONOGRAMA_FILTRO='NF-e|NFC-e'               # documentos exibidos (regex); vazio = todos
+CRONOGRAMA_DIAS_ANTERIORES=30                # mostra também datas que entraram em vigor há até N dias
+NT_PORTAL_URL="https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=04BIflQt1aY="
+NT_MESES=12                                  # Notas Técnicas publicadas nos últimos N meses
 
 # Preenchido durante a execução com os projetos efetivamente preparados
 PROJETOS_PREPARADOS=()
@@ -452,6 +467,295 @@ ask_to_update() {
     fi
 }
 
+show_cronograma_nts() {
+    # Junta, em um só lugar, o que as páginas oficiais mostram separado. A saída vai do
+    # mais antigo (em cima) para o mais recente (embaixo):
+    #  1. Notas Técnicas da NF-e/NFC-e publicadas nos últimos NT_MESES meses (Portal
+    #     Nacional da NF-e), com nome, data de publicação, assunto e link do PDF, e a
+    #     situação de cada uma na biblioteca: citada em commit da sua branch, no
+    #     upstream (versão nova ou ainda sem release) ou em Pull Request aberto.
+    #     As datas do cronograma do ano atual entram nessa mesma lista, na posição da data.
+    #  2. Datas do cronograma da Reforma Tributária dos anos seguintes (página da Receita
+    #     Federal), separadas por ano. Só os documentos em CRONOGRAMA_FILTRO.
+    # A busca nos commits é pelo número da NT (ex.: "NT 2026.008") nas mensagens: uma
+    # NT implementada sem o número na mensagem aparece como "não citada".
+    # Requer curl e python3. Sem conexão, avisa e segue.
+    echo -e "${COLOR_BLUE}Consultando o cronograma da Reforma Tributária e as Notas Técnicas da NF-e...${COLOR_RESET}"
+    if ! command -v curl > /dev/null 2>&1 || ! command -v python3 > /dev/null 2>&1; then
+        echo -e "  - ${COLOR_YELLOW}curl/python3 não encontrados — não foi possível montar o cronograma.${COLOR_RESET}"
+        echo ""
+        return
+    fi
+
+    local TMP REPO_PATH
+    TMP=$(mktemp -d)
+    # O Portal da NF-e exige cookie de sessão (redireciona até aceitar o cookie)
+    curl -sfL --max-time 30 -A 'Mozilla/5.0' -o "${TMP}/cronograma.html" "${CRONOGRAMA_URL}" || true
+    curl -sfL --max-time 30 -A 'Mozilla/5.0' -c "${TMP}/cookies" -b "${TMP}/cookies" \
+        -o "${TMP}/nts.html" "${NT_PORTAL_URL}" || true
+    REPO_PATH=$(echo "${UPSTREAM_REPO_URL}" | sed -E 's|^https://github.com/||; s|\.git$||')
+    curl -sfL --max-time 15 -H "Accept: application/vnd.github+json" \
+        -o "${TMP}/prs.json" "https://api.github.com/repos/${REPO_PATH}/pulls?state=open&per_page=100" || true
+
+    python3 - "${TMP}" "${CRONOGRAMA_URL}" "${CRONOGRAMA_FILTRO}" "${CRONOGRAMA_DIAS_ANTERIORES}" \
+        "${NT_PORTAL_URL}" "${NT_MESES}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}" <<'PYTHON' || \
+        echo -e "  - ${COLOR_YELLOW}Não foi possível montar o cronograma (erro ao ler as páginas).${COLOR_RESET}"
+import datetime, html, json, os, re, subprocess, sys, urllib.parse
+
+tmp, crono_url, filtro, dias_ant, nt_url, meses, upstream_ref = sys.argv[1:8]
+dias_ant, meses = int(dias_ant), int(meses)
+AZUL, VERDE, AMARELO, VERMELHO, CINZA, RESET = ("\033[0;34m", "\033[0;32m", "\033[1;33m",
+                                                "\033[0;31m", "\033[0;90m", "\033[0m")
+hoje = datetime.date.today()
+
+def ler(nome):
+    try:
+        with open(os.path.join(tmp, nome), encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+def texto(fragmento):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragmento))).strip()
+
+def data_br(d):
+    return d.strftime("%d/%m/%Y")
+
+# ------------------------------------------------------- 1. Notas Técnicas da NF-e
+def git_log(intervalo):
+    try:
+        saida = subprocess.run(["git", "log", "--format=%h%x09%s", intervalo], capture_output=True,
+                               text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    return [l.split("\t", 1) for l in saida.splitlines() if "\t" in l]
+
+def primeira_tag(commit):
+    try:
+        saida = subprocess.run(["git", "tag", "--contains", commit, "--sort=v:refname", "v*"],
+                               capture_output=True, text=True, check=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    return saida[0] if saida else ""
+
+def versao(txt):
+    # "v1.02", "v.1.11", "Versão 1.50", "v103" -> (1, 2) / (1, 11) / (1, 50) / (1, 3)
+    m = re.search(r'(?i)(?:(?<![a-z])v|vers[aã]o)\.?\s*(\d+)(?:\.(\d+))?', txt)
+    if not m:
+        return None
+    maior, menor = m.group(1), m.group(2)
+    if menor is None:
+        if len(maior) == 3:
+            maior, menor = maior[0], maior[1:]
+        else:
+            menor = "0"
+    return (int(maior), int(menor))
+
+def fmt_versao(v):
+    return f"v{v[0]}.{v[1]:02d}" if v else ""
+
+# Mensagens de CT-e/MDF-e etc. usam a mesma numeração de NT: ignora as que não citam NF-e/NFC-e
+OUTRO_DOC = re.compile(r'(?i)\bc-?te\b|\bcte[_ ]|mdf-?e|\bbp-?e\b|nf3e|nfcom|dc-?e\b|gtv-?e')
+NFE_DOC = re.compile(r'(?i)\bnfc?-?e\b')
+
+def cita(numero, mensagem):
+    ano, seq = numero.split(".")
+    m = re.search(rf'(?<!\d){ano}[._\s-]?{seq}(?!\d)', mensagem)
+    if not m:
+        return None
+    if OUTRO_DOC.search(mensagem) and not NFE_DOC.search(mensagem):
+        return None
+    return versao(mensagem[m.end():m.end() + 30]) or ()
+
+commits_locais = git_log("HEAD")
+commits_upstream = git_log(f"HEAD..{upstream_ref}")
+try:
+    prs = json.loads(ler("prs.json") or "null")
+except ValueError:
+    prs = None
+
+print()
+print(f"{AZUL}  --- Notas Técnicas da NF-e/NFC-e com revisão nos últimos {meses} meses (Portal Nacional da NF-e)"
+      f" e cronograma de {hoje.year} ---{RESET}")
+print(f"    Fonte das NTs: {nt_url}")
+print(f"    Fonte do cronograma: {crono_url}")
+pagina = ler("nts.html")
+itens = re.findall(r'<a target="_blank" href="(exibirArquivo\.aspx\?conteudo=[^"]+)">'
+                   r'<span class="tituloConteudo">(.*?)</span></a><br />(.*?)<br />', pagina, re.S)
+if not itens:
+    print(f"    {AMARELO}(Não foi possível ler as Notas Técnicas — sem conexão ou a página mudou de formato.){RESET}")
+limite = hoje - datetime.timedelta(days=round(meses * 30.44))
+nts = []
+for href, titulo, assunto in itens:
+    titulo = texto(titulo)
+    num = re.search(r'(\d{4})\.(\d{3})', titulo)
+    pub = re.search(r'Publicada em (\d{2})/(\d{2})/(\d{4})', titulo)
+    if not num or not pub:
+        continue
+    publicada = datetime.date(int(pub.group(3)), int(pub.group(2)), int(pub.group(1)))
+    if publicada < limite:
+        continue
+    numero = f"{num.group(1)}.{num.group(2)}"
+    v = versao(titulo[num.end():])
+    nome = ("NT Conjunta " if "Conjunta" in titulo else "NT ") + numero + (f" {fmt_versao(v)}" if v else "")
+    # O link do portal tem "+" do base64 que chega como espaço: reconstrói e codifica
+    valor = href.split("conteudo=", 1)[1].replace(" ", "+")
+    link = "https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=" + urllib.parse.quote(valor, safe="")
+    nts.append((publicada, nome, numero, v, texto(assunto), link))
+
+# O portal lista cada revisão da NT: fica só a mais recente de cada número
+recentes = {}
+for nt in nts:
+    chave = (nt[1].startswith("NT Conjunta"), nt[2])
+    if chave not in recentes or (nt[0], nt[3] or ()) > (recentes[chave][0], recentes[chave][3] or ()):
+        recentes[chave] = nt
+nts = list(recentes.values())
+
+# Cada NT vira um bloco de linhas (exibido depois, junto com o cronograma do ano atual)
+blocos_nt = []
+for publicada, nome, numero, v_portal, assunto, link in sorted(nts, key=lambda n: (n[0], n[2])):
+    situacoes = []
+    maiores = []   # maior versão citada em cada lugar (branch, upstream, PR)
+
+    def resumo(achados):
+        # achados: [(commit/PR, versão citada)] -> "#1222 cita v1.00" e a maior versão citada
+        versoes = [x[1] for x in achados if x[1]]
+        maior = max(versoes) if versoes else None
+        # Em ordem crescente (mais antigo primeiro); com mais de 3, mostra os 3 mais recentes
+        def ordem(ref):
+            return (0, int(ref[1:]), "") if re.fullmatch(r"#\d+", ref) else (1, 0, ref)
+        nomes = sorted(dict.fromkeys(x[0] for x in achados), key=ordem)
+        refs = ("... " if len(nomes) > 3 else "") + ", ".join(nomes[-3:])
+        return refs + (f" cita {fmt_versao(maior)}" if maior else ""), maior
+
+    def pr_do_commit(h, msg):
+        m = re.search(r'\(#(\d+)\)\s*$', msg)
+        return f"#{m.group(1)}" if m else h
+
+    local = [(pr_do_commit(h, s), c) for h, s in commits_locais if (c := cita(numero, s)) is not None]
+    if local:
+        txt, maior = resumo(local)
+        maiores.append(maior)
+        cor = AMARELO if (maior and v_portal and maior < v_portal) else VERDE
+        situacoes.append(f"{cor}✔ na sua branch ({txt}){RESET}")
+    novos = [(h, s, c) for h, s in commits_upstream if (c := cita(numero, s)) is not None]
+    if novos:
+        tag = primeira_tag(novos[-1][0])
+        onde = f"em versão nova, a partir da {tag}" if tag else "no master do upstream, ainda sem release"
+        txt, maior = resumo([(pr_do_commit(h, s), c) for h, s, c in novos])
+        maiores.append(maior)
+        situacoes.append(f"{AMARELO}⬆ {onde} ({txt}){RESET}")
+    if isinstance(prs, list):
+        abertos = [(f"#{p['number']}", c) for p in prs
+                   if (c := cita(numero, p.get("title", ""))) is not None]
+        if abertos:
+            txt, maior = resumo(abertos)
+            maiores.append(maior)
+            situacoes.append(f"{AMARELO}⏳ em Pull Request aberto ({txt}){RESET}")
+    if not situacoes:
+        situacoes.append(f"{VERMELHO}✖ não citada em commits nem em Pull Requests abertos{RESET}")
+    # Avisa quando nenhum commit/PR cita a versão atual da NT publicada no portal
+    if v_portal and maiores and all(m and m < v_portal for m in maiores):
+        situacoes.append(f"{AMARELO}portal já está na {fmt_versao(v_portal)}{RESET}")
+
+    blocos_nt.append((publicada, numero, [
+        f"    {data_br(publicada)}  {nome}   " + "; ".join(situacoes),
+        f"                {CINZA}{assunto}{RESET}",
+        f"                {link}",
+    ]))
+
+# ---------------------------------------------------------------- 2. Cronograma
+# Monta cada data do cronograma como um bloco de linhas: (data, [linhas])
+pagina = ler("cronograma.html")
+secoes = list(re.finditer(r'<section class="rtc-phase" id="rtc-(\d{4})-(\d{2})-(\d{2})".*?</section>',
+                          pagina, re.S))
+eventos = []
+for sec in secoes:
+    data = datetime.date(*map(int, sec.groups()))
+    if (hoje - data).days > dias_ant:
+        continue
+    bloco = sec.group(0)
+    titulo = re.search(r'<h3[^>]*>\s*<span>(.*?)</span>', bloco, re.S)
+    titulo = texto(titulo.group(1)) if titulo else ""
+    linhas = []
+    for tr in re.findall(r'<tr role="row">(.*?)</tr>', bloco, re.S):
+        th = re.search(r'<th scope="row".*?</th>', tr, re.S)
+        tds = re.findall(r'<td.*?</td>', tr, re.S)
+        if not th or not tds:
+            continue
+        nome = texto(re.search(r'<strong>(.*?)</strong>', th.group(0), re.S).group(1))
+        completo = re.search(r'class="rtc-fullname">(.*?)</span>', th.group(0), re.S)
+        completo = texto(completo.group(1)) if completo else ""
+        if filtro and not re.search(filtro, nome + " " + completo):
+            continue
+        leiaute = tds[-1]
+        situacao = re.search(r'class="rtc-status">(.*?)</span>', leiaute, re.S)
+        if situacao:
+            situacao = texto(situacao.group(1))
+        else:
+            # Sem o selo "Publicado": usa o texto da célula sem o rótulo e sem os links
+            situacao = texto(re.sub(r'<span class="rtc-mobile-label".*?</span>|<a .*?</a>', "", leiaute, flags=re.S))
+        nota = re.search(r'class="rtc-layout-note">(.*?)</span>', leiaute, re.S)
+        links = [(texto(t), html.unescape(h)) for h, t in
+                 re.findall(r'<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>', leiaute, re.S)]
+        linhas.append((nome, completo, situacao, texto(nota.group(1)) if nota else "", links))
+    if not linhas:
+        continue
+    if data < hoje:
+        quando = f"{VERDE}(em vigor há {(hoje - data).days} dia(s)){RESET}"
+    else:
+        quando = f"{AMARELO}(faltam {(data - hoje).days} dia(s)){RESET}"
+    saida = [f"    {data_br(data)}  {AZUL}Cronograma RTC:{RESET} {titulo} {quando}"]
+    largura = max(len(l[0]) for l in linhas)
+    for nome, completo, situacao, nota, links in linhas:
+        cor = VERDE if situacao.lower() == "publicado" else AMARELO
+        extra = f" {CINZA}({nota}){RESET}" if nota else ""
+        saida.append(f"      {nome.ljust(largura)}  {cor}{situacao}{RESET}{extra}")
+        saida.append(f"      {' ' * largura}  {CINZA}{completo}{RESET}")
+        for t, h in links:
+            saida.append(f"      {' ' * largura}  {t}: {h}")
+        if not links:
+            # A página da Receita não traz link de documentação para este item
+            saida.append(f"      {' ' * largura}  {AMARELO}Documentações Técnicas ainda não existem{RESET}")
+    eventos.append((data, saida))
+
+# ------------------------------------------------------------ 3. Exibição
+# Ano atual: Notas Técnicas e datas do cronograma juntas, em ordem de data (mais antiga
+# em cima). Anos seguintes: só as datas do cronograma, separadas por ano.
+linha_do_tempo = [(d, 0, n, l) for d, n, l in blocos_nt] + \
+                 [(d, 1, "", l) for d, l in eventos if d.year <= hoje.year]
+for _, _, _, linhas in sorted(linha_do_tempo, key=lambda b: b[:3]):
+    print()
+    print("\n".join(linhas))
+if not secoes:
+    print()
+    print(f"    {AMARELO}(Não foi possível ler o cronograma — sem conexão ou a página mudou de formato.){RESET}")
+    print(f"    Fonte do cronograma: {crono_url}")
+
+print()
+print(f"    {CINZA}Datas de homologação/produção de cada NT ficam no próprio PDF (seção de cronograma da NT).{RESET}")
+print(f"    {CINZA}\"Não citada\" quer dizer que o número da NT não aparece nas mensagens; confira o PDF e o código.{RESET}")
+
+futuros = sorted((e for e in eventos if e[0].year > hoje.year), key=lambda e: e[0])
+if secoes:
+    print()
+    print(f"{AZUL}  --- Cronograma da Reforma Tributária (Receita Federal): próximas datas ---{RESET}")
+    print(f"    Fonte: {crono_url}")
+    if not futuros:
+        print(f"    (Nenhuma data a partir de {hoje.year + 1} para: {filtro or 'todos os documentos'}.)")
+    ano_exibido = None
+    for data, linhas in futuros:
+        if data.year != ano_exibido:
+            ano_exibido = data.year
+            print()
+            print(f"{AZUL}    ── {ano_exibido} ──{RESET}")
+        print()
+        print("\n".join(linhas))
+PYTHON
+    rm -rf "${TMP}"
+    echo ""
+}
+
 check_java_config() {
     echo -e "${COLOR_BLUE}Verificando configuração Java e xmlsec no pom.xml...${COLOR_RESET}"
     POM_FILE="pom.xml"
@@ -488,6 +792,13 @@ git fetch origin
 git fetch --tags ${UPSTREAM_REMOTE}
 echo "Busca concluída."
 echo ""
+
+# --- Cronograma da Reforma Tributária e Notas Técnicas ---
+# Só com --cronograma; a execução normal (sem argumentos) não faz esse levantamento
+if [[ "$1" == "--cronograma" ]]; then
+    show_cronograma_nts
+    exit 0
+fi
 
 # --- 3. Verificação da última versão da NF-e ---
 check_latest_nfe_version
