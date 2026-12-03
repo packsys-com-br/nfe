@@ -661,7 +661,8 @@ for publicada, nome, numero, v_portal, assunto, link in sorted(nts, key=lambda n
     blocos_nt.append((publicada, numero, [
         f"    {data_br(publicada)}  {nome}   " + "; ".join(situacoes),
         f"                {CINZA}{assunto}{RESET}",
-        f"                {link}",
+        f"                Página:   {nt_url}",
+        f"                Download: {link}",
     ]))
 
 # ---------------------------------------------------------------- 2. Cronograma
@@ -705,7 +706,9 @@ for sec in secoes:
         quando = f"{VERDE}(em vigor há {(hoje - data).days} dia(s)){RESET}"
     else:
         quando = f"{AMARELO}(faltam {(data - hoje).days} dia(s)){RESET}"
-    saida = [f"    {data_br(data)}  {AZUL}Cronograma RTC:{RESET} {titulo} {quando}"]
+    saida = [f"    {data_br(data)}  {AZUL}Cronograma RTC:{RESET} {titulo} {quando}",
+             # A âncora abre a página da Receita já na seção desta data
+             f"      Página: {crono_url}#rtc-{data.isoformat()}"]
     largura = max(len(l[0]) for l in linhas)
     for nome, completo, situacao, nota, links in linhas:
         cor = VERDE if situacao.lower() == "publicado" else AMARELO
