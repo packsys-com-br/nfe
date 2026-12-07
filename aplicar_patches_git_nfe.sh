@@ -51,7 +51,7 @@
 #    da NF-e publicadas no Portal Nacional da NF-e (nome, data, assunto e link do
 #    PDF), indicando se cada NT já está na sua branch, no upstream ou em Pull
 #    Request aberto, e o cronograma da Reforma Tributária (próximas datas da
-#    NF-e/NFC-e, página da Receita Federal).
+#    página da Receita Federal, todos os documentos).
 #
 # Uso: ./aplicar_patches_git_nfe.sh                (em terminal interativo, na raiz do fork)
 #      ./aplicar_patches_git_nfe.sh --cronograma   (só o cronograma e as Notas Técnicas)
@@ -79,8 +79,8 @@ PROJETO_NFE_PROPERTY="nfe.version"
 # Cronograma da Reforma Tributária e Notas Técnicas (ver show_cronograma_nts).
 # Só é exibido com: ./aplicar_patches_git_nfe.sh --cronograma
 CRONOGRAMA_URL="https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria-do-consumo/orientacoes-da-reforma-tributaria/cronograma"
-CRONOGRAMA_FILTRO='NF-e|NFC-e'               # documentos exibidos (regex); vazio = todos
-CRONOGRAMA_DIAS_ANTERIORES=30                # mostra também datas que entraram em vigor há até N dias
+CRONOGRAMA_FILTRO=''                         # documentos exibidos (regex, ex.: 'NF-e|NFS-e'); vazio = todos
+CRONOGRAMA_DIAS_ANTERIORES=365               # mostra também datas que entraram em vigor há até N dias (mesma janela das NTs)
 NT_PORTAL_URL="https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=04BIflQt1aY="
 NT_MESES=12                                  # Notas Técnicas publicadas nos últimos N meses
 
