@@ -10,3 +10,5 @@ release.properties
 pom.xml.releaseBackup
 .mvn
 .mvn/*
+# Relatórios HTML gerados pelo aplicar_patches_git_nfe.sh
+relatorios/

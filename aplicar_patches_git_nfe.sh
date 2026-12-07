@@ -53,8 +53,13 @@
 #    Request aberto, e o cronograma da Reforma Tributária (próximas datas da
 #    página da Receita Federal, todos os documentos).
 #
+# 5. Ao terminar (nos dois modos), gera um relatório HTML com tudo o que foi exibido
+#    e abre no navegador, com botões para exportar em PDF (ver relatorio_html.py).
+#    Os relatórios ficam em RELATORIO_DIR (ignorado pelo git).
+#
 # Uso: ./aplicar_patches_git_nfe.sh                (em terminal interativo, na raiz do fork)
 #      ./aplicar_patches_git_nfe.sh --cronograma   (só o cronograma e as Notas Técnicas)
+#      Acrescente --sem-relatorio para não gerar nem abrir o relatório HTML.
 #
 
 set -e
@@ -84,6 +89,12 @@ CRONOGRAMA_DIAS_ANTERIORES=365               # mostra também datas que entraram
 NT_PORTAL_URL="https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=04BIflQt1aY="
 NT_MESES=12                                  # Notas Técnicas publicadas nos últimos N meses
 
+# Relatório HTML gerado ao final da execução (ver start_relatorio/finish_relatorio)
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+RELATORIO_DIR="${SCRIPT_DIR}/relatorios"
+RELATORIO_GERADOR="${SCRIPT_DIR}/relatorio_html.py"
+RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador ao final
+
 # Preenchido durante a execução com os projetos efetivamente preparados
 PROJETOS_PREPARADOS=()
 
@@ -95,6 +106,45 @@ COLOR_BLUE='\033[0;34m'
 COLOR_RESET='\033[0m'
 
 # --- Funções auxiliares ---
+start_relatorio() {
+    # Copia tudo o que aparece no terminal (stdout e stderr) para um log, que no fim
+    # vira o relatório HTML. As perguntas (read -p) continuam aparecendo normalmente.
+    command -v python3 > /dev/null 2>&1 && [[ -f "${RELATORIO_GERADOR}" ]] || return 0
+    RELATORIO_TMP=$(mktemp -d)
+    RELATORIO_LOG="${RELATORIO_TMP}/saida.log"
+    RELATORIO_JSON="${RELATORIO_TMP}/cronograma.json"
+    mkfifo "${RELATORIO_TMP}/fifo"
+    tee "${RELATORIO_LOG}" < "${RELATORIO_TMP}/fifo" &
+    RELATORIO_TEE_PID=$!
+    exec 3>&1 4>&2 > "${RELATORIO_TMP}/fifo" 2>&1
+    trap finish_relatorio EXIT
+}
+
+finish_relatorio() {
+    local RC=$? ARQUIVO
+    trap - EXIT
+    # Devolve o terminal e espera o tee gravar o restante do log
+    exec 1>&3 2>&4 3>&- 4>&-
+    wait "${RELATORIO_TEE_PID}" 2> /dev/null || true
+    mkdir -p "${RELATORIO_DIR}"
+    ARQUIVO="${RELATORIO_DIR}/relatorio_${MODO}_$(date +%Y%m%d_%H%M%S).html"
+    if python3 "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
+            --json "${RELATORIO_JSON}" --saida "${ARQUIVO}" --codigo-saida "${RC}"; then
+        echo -e "${COLOR_BLUE}Relatório HTML: ${ARQUIVO}${COLOR_RESET}"
+        if [[ "${RELATORIO_ABRIR}" == "1" ]]; then
+            if command -v open > /dev/null 2>&1; then
+                open "${ARQUIVO}"
+            elif command -v xdg-open > /dev/null 2>&1; then
+                xdg-open "${ARQUIVO}" > /dev/null 2>&1 &
+            fi
+        fi
+    else
+        echo -e "${COLOR_YELLOW}Não foi possível gerar o relatório HTML.${COLOR_RESET}"
+    fi
+    rm -rf "${RELATORIO_TMP}"
+    exit "${RC}"
+}
+
 check_latest_nfe_version() {
     echo -e "${COLOR_BLUE}Verificando a última versão da biblioteca NF-e (fincatto/nfe)...${COLOR_RESET}"
 
@@ -498,15 +548,20 @@ show_cronograma_nts() {
         -o "${TMP}/prs.json" "https://api.github.com/repos/${REPO_PATH}/pulls?state=open&per_page=100" || true
 
     python3 - "${TMP}" "${CRONOGRAMA_URL}" "${CRONOGRAMA_FILTRO}" "${CRONOGRAMA_DIAS_ANTERIORES}" \
-        "${NT_PORTAL_URL}" "${NT_MESES}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}" <<'PYTHON' || \
+        "${NT_PORTAL_URL}" "${NT_MESES}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}" "${RELATORIO_JSON:-}" <<'PYTHON' || \
         echo -e "  - ${COLOR_YELLOW}Não foi possível montar o cronograma (erro ao ler as páginas).${COLOR_RESET}"
 import datetime, html, json, os, re, subprocess, sys, urllib.parse
 
-tmp, crono_url, filtro, dias_ant, nt_url, meses, upstream_ref = sys.argv[1:8]
+tmp, crono_url, filtro, dias_ant, nt_url, meses, upstream_ref, json_saida = sys.argv[1:9]
 dias_ant, meses = int(dias_ant), int(meses)
 AZUL, VERDE, AMARELO, VERMELHO, CINZA, RESET = ("\033[0;34m", "\033[0;32m", "\033[1;33m",
                                                 "\033[0;31m", "\033[0;90m", "\033[0m")
 hoje = datetime.date.today()
+COR_NOME = {VERDE: "ok", AMARELO: "aviso", VERMELHO: "erro"}
+# Mesmos dados da saída do terminal, estruturados para o relatório HTML (ver relatorio_html.py)
+dados = {"gerado_em": datetime.datetime.now().isoformat(timespec="seconds"), "ano": hoje.year,
+         "nt_url": nt_url, "crono_url": crono_url, "filtro": filtro, "meses": meses,
+         "nts": [], "eventos": [], "avisos": []}
 
 def ler(nome):
     try:
@@ -584,6 +639,7 @@ itens = re.findall(r'<a target="_blank" href="(exibirArquivo\.aspx\?conteudo=[^"
                    r'<span class="tituloConteudo">(.*?)</span></a><br />(.*?)<br />', pagina, re.S)
 if not itens:
     print(f"    {AMARELO}(Não foi possível ler as Notas Técnicas — sem conexão ou a página mudou de formato.){RESET}")
+    dados["avisos"].append("Não foi possível ler as Notas Técnicas — sem conexão ou a página mudou de formato.")
 limite = hoje - datetime.timedelta(days=round(meses * 30.44))
 nts = []
 for href, titulo, assunto in itens:
@@ -615,7 +671,12 @@ nts = list(recentes.values())
 blocos_nt = []
 for publicada, nome, numero, v_portal, assunto, link in sorted(nts, key=lambda n: (n[0], n[2])):
     situacoes = []
+    sits = []      # as mesmas situações, para o relatório HTML: (tipo, texto)
     maiores = []   # maior versão citada em cada lugar (branch, upstream, PR)
+
+    def situacao(cor, txt, tipo):
+        situacoes.append(f"{cor}{txt}{RESET}")
+        sits.append({"cor": COR_NOME[cor], "tipo": tipo, "texto": txt})
 
     def resumo(achados):
         # achados: [(commit/PR, versão citada)] -> "#1222 cita v1.00" e a maior versão citada
@@ -637,26 +698,26 @@ for publicada, nome, numero, v_portal, assunto, link in sorted(nts, key=lambda n
         txt, maior = resumo(local)
         maiores.append(maior)
         cor = AMARELO if (maior and v_portal and maior < v_portal) else VERDE
-        situacoes.append(f"{cor}✔ na sua branch ({txt}){RESET}")
+        situacao(cor, f"✔ na sua branch ({txt})", "branch")
     novos = [(h, s, c) for h, s in commits_upstream if (c := cita(numero, s)) is not None]
     if novos:
         tag = primeira_tag(novos[-1][0])
         onde = f"em versão nova, a partir da {tag}" if tag else "no master do upstream, ainda sem release"
         txt, maior = resumo([(pr_do_commit(h, s), c) for h, s, c in novos])
         maiores.append(maior)
-        situacoes.append(f"{AMARELO}⬆ {onde} ({txt}){RESET}")
+        situacao(AMARELO, f"⬆ {onde} ({txt})", "upstream")
     if isinstance(prs, list):
         abertos = [(f"#{p['number']}", c) for p in prs
                    if (c := cita(numero, p.get("title", ""))) is not None]
         if abertos:
             txt, maior = resumo(abertos)
             maiores.append(maior)
-            situacoes.append(f"{AMARELO}⏳ em Pull Request aberto ({txt}){RESET}")
+            situacao(AMARELO, f"⏳ em Pull Request aberto ({txt})", "pr")
     if not situacoes:
-        situacoes.append(f"{VERMELHO}✖ não citada em commits nem em Pull Requests abertos{RESET}")
+        situacao(VERMELHO, "✖ não citada em commits nem em Pull Requests abertos", "nao_citada")
     # Avisa quando nenhum commit/PR cita a versão atual da NT publicada no portal
     if v_portal and maiores and all(m and m < v_portal for m in maiores):
-        situacoes.append(f"{AMARELO}portal já está na {fmt_versao(v_portal)}{RESET}")
+        situacao(AMARELO, f"portal já está na {fmt_versao(v_portal)}", "versao_nova")
 
     blocos_nt.append((publicada, numero, [
         f"    {data_br(publicada)}  {nome}   " + "; ".join(situacoes),
@@ -664,6 +725,9 @@ for publicada, nome, numero, v_portal, assunto, link in sorted(nts, key=lambda n
         f"                Página:   {nt_url}",
         f"                Download: {link}",
     ]))
+    dados["nts"].append({"data": publicada.isoformat(), "nome": nome, "numero": numero,
+                         "conjunta": nome.startswith("NT Conjunta"), "versao": fmt_versao(v_portal),
+                         "assunto": assunto, "pagina": nt_url, "download": link, "situacoes": sits})
 
 # ---------------------------------------------------------------- 2. Cronograma
 # Monta cada data do cronograma como um bloco de linhas: (data, [linhas])
@@ -721,6 +785,12 @@ for sec in secoes:
             # A página da Receita não traz link de documentação para este item
             saida.append(f"      {' ' * largura}  {AMARELO}Documentações Técnicas ainda não existem{RESET}")
     eventos.append((data, saida))
+    dados["eventos"].append({
+        "data": data.isoformat(), "titulo": titulo, "dias": (data - hoje).days,
+        "ancora": f"{crono_url}#rtc-{data.isoformat()}",
+        "itens": [{"nome": n, "completo": c, "situacao": s, "publicado": s.lower() == "publicado",
+                   "nota": nt, "links": [{"texto": t, "url": h} for t, h in lk]}
+                  for n, c, s, nt, lk in linhas]})
 
 # ------------------------------------------------------------ 3. Exibição
 # Ano atual: Notas Técnicas e datas do cronograma juntas, em ordem de data (mais antiga
@@ -734,6 +804,7 @@ if not secoes:
     print()
     print(f"    {AMARELO}(Não foi possível ler o cronograma — sem conexão ou a página mudou de formato.){RESET}")
     print(f"    Fonte do cronograma: {crono_url}")
+    dados["avisos"].append("Não foi possível ler o cronograma — sem conexão ou a página mudou de formato.")
 
 print()
 print(f"    {CINZA}Datas de homologação/produção de cada NT ficam no próprio PDF (seção de cronograma da NT).{RESET}")
@@ -754,6 +825,10 @@ if secoes:
             print(f"{AZUL}    ── {ano_exibido} ──{RESET}")
         print()
         print("\n".join(linhas))
+
+if json_saida:
+    with open(json_saida, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False)
 PYTHON
     rm -rf "${TMP}"
     echo ""
@@ -776,6 +851,19 @@ check_java_config() {
 }
 
 # --- Início do Script ---
+MODO="sincronizacao"
+SEM_RELATORIO=0
+for ARG in "$@"; do
+    case "$ARG" in
+        --cronograma) MODO="cronograma" ;;
+        --sem-relatorio) SEM_RELATORIO=1 ;;
+        *) echo -e "${COLOR_RED}Opção desconhecida: ${ARG}${COLOR_RESET}"
+           echo "Uso: $0 [--cronograma] [--sem-relatorio]"
+           exit 1 ;;
+    esac
+done
+[[ "${SEM_RELATORIO}" == "1" ]] || start_relatorio
+
 echo -e "${COLOR_BLUE}===================================================================${COLOR_RESET}"
 echo -e "${COLOR_BLUE} Verificador de Sincronização do Fork Fincatto NFe ${COLOR_RESET}"
 echo -e "${COLOR_BLUE}===================================================================${COLOR_RESET}"
@@ -798,7 +886,7 @@ echo ""
 
 # --- Cronograma da Reforma Tributária e Notas Técnicas ---
 # Só com --cronograma; a execução normal (sem argumentos) não faz esse levantamento
-if [[ "$1" == "--cronograma" ]]; then
+if [[ "${MODO}" == "cronograma" ]]; then
     show_cronograma_nts
     exit 0
 fi
