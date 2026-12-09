@@ -53,8 +53,10 @@
 #    Request aberto, e o cronograma da Reforma Tributária (próximas datas da
 #    página da Receita Federal, todos os documentos).
 #
-# 5. Ao terminar (nos dois modos), gera um relatório HTML com tudo o que foi exibido
-#    e abre no navegador, com botões para exportar em PDF (ver relatorio_html.py).
+# 5. Gera um relatório HTML com tudo o que foi exibido e abre no navegador, com
+#    botões para exportar em PDF (ver relatorio_html.py). Abre já antes da primeira
+#    pergunta (ex.: "Deseja criar a branch...?") com o que foi levantado até ali, e a
+#    aba se atualiza sozinha a cada pergunta e no fim da execução.
 #    Os relatórios ficam em RELATORIO_DIR (ignorado pelo git).
 #
 # Uso: ./aplicar_patches_git_nfe.sh                (em terminal interativo, na raiz do fork)
@@ -89,11 +91,11 @@ CRONOGRAMA_DIAS_ANTERIORES=365               # mostra também datas que entraram
 NT_PORTAL_URL="https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=04BIflQt1aY="
 NT_MESES=12                                  # Notas Técnicas publicadas nos últimos N meses
 
-# Relatório HTML gerado ao final da execução (ver start_relatorio/finish_relatorio)
+# Relatório HTML da execução (ver start_relatorio/mostrar_relatorio_parcial/finish_relatorio)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 RELATORIO_DIR="${SCRIPT_DIR}/relatorios"
 RELATORIO_GERADOR="${SCRIPT_DIR}/relatorio_html.py"
-RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador ao final
+RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador
 
 # Preenchido durante a execução com os projetos efetivamente preparados
 PROJETOS_PREPARADOS=()
@@ -107,12 +109,21 @@ COLOR_RESET='\033[0m'
 
 # --- Funções auxiliares ---
 start_relatorio() {
-    # Copia tudo o que aparece no terminal (stdout e stderr) para um log, que no fim
-    # vira o relatório HTML. As perguntas (read -p) continuam aparecendo normalmente.
+    # Copia tudo o que aparece no terminal (stdout e stderr) para um log, que vira o
+    # relatório HTML. As perguntas (read -p) continuam aparecendo normalmente.
     command -v python3 > /dev/null 2>&1 && [[ -f "${RELATORIO_GERADOR}" ]] || return 0
     RELATORIO_TMP=$(mktemp -d)
     RELATORIO_LOG="${RELATORIO_TMP}/saida.log"
     RELATORIO_JSON="${RELATORIO_TMP}/cronograma.json"
+    mkdir -p "${RELATORIO_DIR}"
+    # Mesmo arquivo do início ao fim: a aba aberta antes das perguntas se atualiza sozinha
+    RELATORIO_ARQUIVO="${RELATORIO_DIR}/relatorio_${MODO}_$(date +%Y%m%d_%H%M%S).html"
+    # Arquivo de estado que a página consulta para saber que o relatório mudou (ver relatorio_html.py)
+    RELATORIO_ESTADO="${RELATORIO_DIR}/.$(basename "${RELATORIO_ARQUIVO}" .html).estado.js"
+    RELATORIO_VERSAO=0
+    RELATORIO_ABERTO=0
+    # Apaga estados de execuções anteriores (de mais de um dia)
+    find "${RELATORIO_DIR}" -maxdepth 1 -name '.relatorio_*.estado.js' -mtime +0 -delete 2> /dev/null || true
     mkfifo "${RELATORIO_TMP}/fifo"
     tee "${RELATORIO_LOG}" < "${RELATORIO_TMP}/fifo" &
     RELATORIO_TEE_PID=$!
@@ -120,24 +131,58 @@ start_relatorio() {
     trap finish_relatorio EXIT
 }
 
+# Gera (ou regera) o relatório HTML com o que já apareceu no terminal.
+# $1 = andamento (antes de uma pergunta) | final (fim da execução); $2 = código de saída.
+gerar_relatorio() {
+    local FASE="$1" RC="${2:-0}"
+    RELATORIO_VERSAO=$((RELATORIO_VERSAO + 1))
+    local ID="${RELATORIO_VERSAO}-${FASE}"
+    local OPCOES=()
+    [[ "${FASE}" == "andamento" ]] && OPCOES+=(--em-andamento)
+    python3 "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
+        --json "${RELATORIO_JSON}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
+        --estado-js "$(basename "${RELATORIO_ESTADO}")" --estado-id "${ID}" ${OPCOES[@]+"${OPCOES[@]}"} || return 1
+    # Só depois do HTML pronto: a página aberta vê o estado novo e recarrega
+    echo "window.__relatorioEstado = \"${ID}\";" > "${RELATORIO_ESTADO}"
+}
+
+abrir_relatorio() {
+    [[ "${RELATORIO_ABRIR}" == "1" && "${RELATORIO_ABERTO}" == "0" ]] || return 0
+    RELATORIO_ABERTO=1
+    if command -v open > /dev/null 2>&1; then
+        open "${RELATORIO_ARQUIVO}"
+    elif command -v xdg-open > /dev/null 2>&1; then
+        xdg-open "${RELATORIO_ARQUIVO}" > /dev/null 2>&1 &
+    fi
+}
+
+# Chamada antes de cada pergunta no terminal: mostra no navegador o que já foi
+# levantado, para consultar antes de responder. Na primeira vez abre o navegador;
+# nas seguintes, a aba aberta se atualiza sozinha.
+mostrar_relatorio_parcial() {
+    [[ -n "${RELATORIO_LOG:-}" ]] || return 0
+    sleep 0.3   # deixa o tee terminar de gravar o que acabou de ser exibido
+    if gerar_relatorio andamento > /dev/null 2>&1; then
+        if [[ "${RELATORIO_ABERTO}" == "0" && "${RELATORIO_ABRIR}" == "1" ]]; then
+            echo -e "  ${COLOR_BLUE}(Resultados abertos no navegador: ${RELATORIO_ARQUIVO})${COLOR_RESET}"
+        fi
+        abrir_relatorio
+    fi
+    return 0
+}
+
 finish_relatorio() {
-    local RC=$? ARQUIVO
+    local RC=$?
     trap - EXIT
     # Devolve o terminal e espera o tee gravar o restante do log
     exec 1>&3 2>&4 3>&- 4>&-
     wait "${RELATORIO_TEE_PID}" 2> /dev/null || true
-    mkdir -p "${RELATORIO_DIR}"
-    ARQUIVO="${RELATORIO_DIR}/relatorio_${MODO}_$(date +%Y%m%d_%H%M%S).html"
-    if python3 "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
-            --json "${RELATORIO_JSON}" --saida "${ARQUIVO}" --codigo-saida "${RC}"; then
-        echo -e "${COLOR_BLUE}Relatório HTML: ${ARQUIVO}${COLOR_RESET}"
-        if [[ "${RELATORIO_ABRIR}" == "1" ]]; then
-            if command -v open > /dev/null 2>&1; then
-                open "${ARQUIVO}"
-            elif command -v xdg-open > /dev/null 2>&1; then
-                xdg-open "${ARQUIVO}" > /dev/null 2>&1 &
-            fi
+    if gerar_relatorio final "${RC}"; then
+        echo -e "${COLOR_BLUE}Relatório HTML: ${RELATORIO_ARQUIVO}${COLOR_RESET}"
+        if [[ "${RELATORIO_ABERTO}" == "1" ]]; then
+            echo "  (A aba já aberta no navegador foi atualizada com o resultado final.)"
         fi
+        abrir_relatorio
     else
         echo -e "${COLOR_YELLOW}Não foi possível gerar o relatório HTML.${COLOR_RESET}"
     fi
@@ -274,6 +319,7 @@ update_consumer_projects() {
             echo -e "    $((I + 1))) ${NOME}  ${MARCA}"
         done
         echo "    0) Nenhum / encerrar"
+        mostrar_relatorio_parcial
         read -r -p "  Qual projeto deseja preparar? " ESCOLHA
 
         if [[ "$ESCOLHA" == "0" || -z "$ESCOLHA" ]]; then
@@ -304,6 +350,7 @@ update_consumer_projects() {
         fi
 
         echo ""
+        mostrar_relatorio_parcial
         read -r -p "  Deseja aplicar para outro projeto? (s/N) " RESPOSTA_OUTRO
         if [[ ! "$RESPOSTA_OUTRO" =~ ^[SsYy]$ ]]; then
             break
@@ -467,6 +514,7 @@ ask_to_update() {
     NEW_BRANCH="nfe_$(echo "$LATEST_TAG" | tr -d '.')"
 
     echo ""
+    mostrar_relatorio_parcial
     read -r -p "  Deseja criar a branch '${NEW_BRANCH}' e atualizá-la para a versão ${LATEST_TAG} agora? (s/N) " RESPOSTA
     if [[ "$RESPOSTA" =~ ^[SsYy]$ ]]; then
         echo ""
@@ -493,6 +541,7 @@ ask_to_update() {
 
             # Push da nova branch (substitui o 'Sync Fork' da página do GitHub)
             echo ""
+            mostrar_relatorio_parcial
             read -r -p "  Deseja enviar a branch '${NEW_BRANCH}' para o seu fork no GitHub agora (git push)? (s/N) " RESPOSTA_PUSH
             if [[ "$RESPOSTA_PUSH" =~ ^[SsYy]$ ]]; then
                 git push -u origin "${NEW_BRANCH}"

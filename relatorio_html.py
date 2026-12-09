@@ -136,25 +136,49 @@ def linha_tabela(txt):
     return None
 
 
+def data_iso(dmy):
+    """'27/11/2026' -> '2026-11-27' (chave de ordenação)."""
+    d, m, a = dmy.split("/")
+    return f"{a}-{m}-{d}"
+
+
+def th(rotulo, tipo="texto", ordem=""):
+    """Cabeçalho clicável para ordenar (ver ordenação no JS). ordem: coluna já ordenada (asc/desc)."""
+    extra = f' data-ordem="{ordem}" aria-sort="{"ascending" if ordem == "asc" else "descending"}"' if ordem else ""
+    return (f'<th class="ord" tabindex="0" data-tipo="{tipo}"{extra} '
+            f'title="Clique para ordenar (crescente/decrescente)">{esc(rotulo)}</th>')
+
+
+def td(conteudo, valor=None, classe=""):
+    v = f' data-v="{esc(valor)}"' if valor is not None else ""
+    c = f' class="{classe}"' if classe else ""
+    return f"<td{c}{v}>{conteudo}</td>"
+
+
 def html_tabela(tipo, linhas):
     lk = lambda u, t: f'<a href="{u}" target="_blank" rel="noopener">{esc(t)}</a>'
     if tipo == "commit":
-        cab = "<th>Commit</th><th>PR</th><th>Autor</th><th>Data</th><th>Mensagem</th>"
+        # No HTML a lista vem ordenada por data (mais antiga primeiro); empate: número do PR.
+        # O terminal continua ordenado pelo número do PR.
+        linhas = sorted(linhas, key=lambda l: (data_iso(l[3]), int(l[1]) if l[1] else 10 ** 9))
+        cab = (th("Commit") + th("PR", "numero") + th("Autor") + th("Data", "data", "asc")
+               + th("Mensagem"))
         corpo = "".join(
-            f'<tr><td class="nw">{lk(f"{GITHUB_REPO}/commit/{h}", h)}</td>'
-            f'<td class="nw">{lk(f"{GITHUB_REPO}/pull/{pr}", "#" + pr) if pr else ""}</td>'
-            f'<td class="nw">{esc(a)}</td><td class="nw">{esc(d)}</td><td>{linkify(msg)}</td></tr>'
+            "<tr>" + td(lk(f"{GITHUB_REPO}/commit/{h}", h), h, "nw")
+            + td(lk(f"{GITHUB_REPO}/pull/{pr}", "#" + pr) if pr else "", pr, "nw")
+            + td(esc(a), a, "nw") + td(esc(d), data_iso(d), "nw") + td(linkify(msg), msg) + "</tr>"
             for h, pr, a, d, msg in linhas)
     elif tipo == "pr":
-        cab = "<th>PR</th><th>Autor</th><th>Aberto em</th><th>Título</th>"
+        cab = th("PR", "numero", "asc") + th("Autor") + th("Aberto em", "data") + th("Título")
         corpo = "".join(
-            f'<tr><td class="nw">{lk(f"{GITHUB_REPO}/pull/{n}", "#" + n)}</td><td class="nw">{esc(a)}</td>'
-            f'<td class="nw">{esc(d)}</td><td>{linkify(t)}</td></tr>' for n, a, d, t in linhas)
+            "<tr>" + td(lk(f"{GITHUB_REPO}/pull/{n}", "#" + n), n, "nw") + td(esc(a), a, "nw")
+            + td(esc(d), data_iso(d), "nw") + td(linkify(t), t) + "</tr>" for n, a, d, t in linhas)
     else:
-        cab = "<th>Commit</th><th>Mensagem</th>"
-        corpo = "".join(f'<tr><td class="nw">{lk(f"{GITHUB_REPO}/commit/{h}", h)}</td><td>{linkify(m)}</td></tr>'
+        cab = th("Commit") + th("Mensagem")
+        corpo = "".join("<tr>" + td(lk(f"{GITHUB_REPO}/commit/{h}", h), h, "nw") + td(linkify(m), m) + "</tr>"
                         for h, m in linhas)
-    return f'<table class="tabela lista"><thead><tr>{cab}</tr></thead><tbody>{corpo}</tbody></table>'
+    return (f'<table class="tabela lista ordenavel"><thead><tr>{cab}</tr></thead>'
+            f'<tbody>{corpo}</tbody></table>')
 
 
 def html_conteudo(linhas):
@@ -363,8 +387,8 @@ def html_evento(ev):
   <div class="item-corpo">
     <div class="item-titulo"><span class="tag tag-rtc">Cronograma RTC</span>
       <strong>{esc(ev["titulo"])}</strong> {quando}</div>
-    <table class="tabela">
-      <thead><tr><th>Documento</th><th>Situação</th><th>Documentação técnica</th></tr></thead>
+    <table class="tabela ordenavel">
+      <thead><tr>{th("Documento")}{th("Situação")}{th("Documentação técnica")}</tr></thead>
       <tbody>{"".join(linhas)}</tbody>
     </table>
     <div class="links"><a class="link-btn secundario" href="{esc(ev["ancora"])}" target="_blank"
@@ -495,6 +519,9 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .cr-rotulo{font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.03em}
 .cr-valor{font-size:20px;font-weight:700;margin-top:2px}
 .cr-detalhe{font-size:12px;color:var(--suave)}
+.andamento{display:flex;gap:12px;align-items:center;background:var(--info-bg);border:1px solid #b9cdf0;color:#173f7a;border-radius:8px;padding:10px 14px;margin-bottom:16px}
+.spinner{flex:none;width:18px;height:18px;border:3px solid #b9cdf0;border-top-color:var(--azul);border-radius:50%;animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 .erro-geral{background:var(--erro-bg);color:var(--erro);border:1px solid #f3b8b3;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-weight:600}
 .filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--borda);border-radius:8px;padding:10px;margin-bottom:16px}
 .filtros input,.filtros select{font:inherit;padding:6px 8px;border:1px solid var(--borda);border-radius:6px;background:#fff}
@@ -541,6 +568,12 @@ h3.mes.ano{font-size:16px;color:var(--azul);letter-spacing:.02em}
 .tabela td.docs a{display:block}
 .tabela.lista{font-size:12px}.tabela.lista td{padding:4px 8px}
 .tabela td.nw{white-space:nowrap;font-variant-numeric:tabular-nums}
+th.ord{cursor:pointer;user-select:none;white-space:nowrap}
+th.ord:hover,th.ord:focus{color:var(--azul);outline:none;background:#eef3fb}
+th.ord::after{content:"↕";margin-left:5px;opacity:.35;font-size:11px}
+th.ord[data-ordem="asc"]::after{content:"▲";opacity:1;color:var(--azul)}
+th.ord[data-ordem="desc"]::after{content:"▼";opacity:1;color:var(--azul)}
+th.ord[data-ordem]{color:var(--azul)}
 .tabela.lista td.nw:first-child a{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .sub-texto{font-size:12px;color:var(--suave)}
 .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:4px;padding:1px 8px;border-left:0}
@@ -567,6 +600,7 @@ details summary{cursor:pointer;color:var(--azul);font-weight:600}
   pre.terminal{background:#fff;color:#000;border:1px solid #ccc}
   pre.terminal .t-azul{color:#1f5fbf}pre.terminal .t-ok{color:#1b7f3b}pre.terminal .t-aviso{color:#9a6200}pre.terminal .t-erro{color:#b3261e}
   .resumo{grid-template-columns:repeat(3,1fr)}
+  th.ord::after{content:none}th.ord[data-ordem="asc"]::after{content:" ▲"}th.ord[data-ordem="desc"]::after{content:" ▼"}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 """
@@ -620,6 +654,34 @@ JS = r"""
     aplicar();
   }
 
+  // --- ordenação das tabelas: clique (ou Enter) no cabeçalho alterna crescente/decrescente ---
+  const colador = new Intl.Collator('pt-BR', {numeric: true, sensitivity: 'base'});
+  function valor(tr, i){
+    const c = tr.children[i];
+    return c ? (c.dataset.v !== undefined ? c.dataset.v : c.textContent.trim()) : '';
+  }
+  function ordenar(th){
+    const tabela = th.closest('table'), corpo = tabela.tBodies[0];
+    const i = Array.from(th.parentNode.children).indexOf(th);
+    const ordem = th.dataset.ordem === 'asc' ? 'desc' : 'asc', sinal = ordem === 'asc' ? 1 : -1;
+    const numero = th.dataset.tipo === 'numero';
+    const linhas = Array.from(corpo.rows).map((tr, pos) => ({tr, pos, v: valor(tr, i)}));
+    linhas.sort((a, b) => {
+      // vazios (ex.: commit sem PR) ficam sempre no fim
+      if (!a.v || !b.v) return (!a.v) - (!b.v) || a.pos - b.pos;
+      const r = numero ? (parseFloat(a.v) - parseFloat(b.v)) : colador.compare(a.v, b.v);
+      return r * sinal || a.pos - b.pos;
+    });
+    linhas.forEach(l => corpo.appendChild(l.tr));
+    th.parentNode.querySelectorAll('th.ord').forEach(o => { delete o.dataset.ordem; o.removeAttribute('aria-sort'); });
+    th.dataset.ordem = ordem;
+    th.setAttribute('aria-sort', ordem === 'asc' ? 'ascending' : 'descending');
+  }
+  document.querySelectorAll('table.ordenavel th.ord').forEach(th => {
+    th.addEventListener('click', () => ordenar(th));
+    th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ordenar(th); } });
+  });
+
   // --- exportação para PDF (impressão do navegador -> "Salvar como PDF") ---
   const btTudo = $('pdf-tudo'), btFiltro = $('pdf-filtro');
   if (btTudo) btTudo.addEventListener('click', () => {
@@ -639,6 +701,40 @@ JS = r"""
 """
 
 
+def js_atualizacao(estado_js, estado_id, em_andamento):
+    """Atualização automática da aba aberta durante a execução.
+
+    Páginas abertas como arquivo (file://) não podem consultar outros arquivos com fetch, mas
+    podem carregar um <script src>. O script grava, depois de cada geração do HTML, o arquivo
+    de estado com a versão atual; enquanto a execução está em andamento, a página carrega esse
+    arquivo a cada 2 s e recarrega quando a versão muda. A rolagem é guardada e restaurada.
+    """
+    restaurar = """
+  try {
+    const y = sessionStorage.getItem('relatorio-rolagem');
+    if (y !== null) { sessionStorage.removeItem('relatorio-rolagem'); window.scrollTo(0, parseInt(y, 10)); }
+  } catch (e) {}"""
+    if not (em_andamento and estado_js and estado_id):
+        return "(function(){" + restaurar + "})();"
+    return "(function(){" + restaurar + f"""
+  const ARQUIVO = {json.dumps(estado_js)}, ATUAL = {json.dumps(estado_id)};
+  function verificar() {{
+    const s = document.createElement('script');
+    s.src = ARQUIVO + '?t=' + Date.now();
+    s.onload = () => {{
+      s.remove();
+      if (window.__relatorioEstado && window.__relatorioEstado !== ATUAL) {{
+        try {{ sessionStorage.setItem('relatorio-rolagem', String(window.scrollY)); }} catch (e) {{}}
+        location.reload();
+      }} else setTimeout(verificar, 2000);
+    }};
+    s.onerror = () => {{ s.remove(); setTimeout(verificar, 2000); }};
+    document.head.appendChild(s);
+  }}
+  setTimeout(verificar, 2000);
+}})();"""
+
+
 def git(*args):
     try:
         return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
@@ -653,6 +749,10 @@ def main():
     ap.add_argument("--json", default="")
     ap.add_argument("--saida", required=True)
     ap.add_argument("--codigo-saida", type=int, default=0)
+    ap.add_argument("--em-andamento", action="store_true",
+                    help="relatório parcial (o script está esperando uma resposta no terminal)")
+    ap.add_argument("--estado-js", default="", help="arquivo de estado, na mesma pasta do HTML")
+    ap.add_argument("--estado-id", default="", help="versão deste relatório (muda a cada geração)")
     a = ap.parse_args()
 
     linhas = ler_log(a.log)
@@ -685,6 +785,13 @@ def main():
         erro = (f'<div class="erro-geral status-geral">A execução terminou com erro (código {a.codigo_saida}). '
                 f'Veja a saída completa do terminal no fim da página.</div>')
 
+    andamento = ""
+    if a.em_andamento:
+        andamento = ('<div class="andamento no-print"><span class="spinner"></span><div><strong>Execução em '
+                     'andamento:</strong> o script está aguardando sua resposta no terminal. Esta página '
+                     'mostra o que foi levantado até agora e se atualiza sozinha a cada etapa e ao final '
+                     '(a posição da rolagem é mantida).</div></div>')
+
     titulo_doc = f"{titulo} - {agora.strftime('%d-%m-%Y %H%M')}"
     comando = "./aplicar_patches_git_nfe.sh" + (" --cronograma" if a.modo == "cronograma" else "")
     pagina = f"""<!DOCTYPE html>
@@ -708,12 +815,14 @@ def main():
   <span class="sub-texto">No diálogo de impressão, escolha <strong>Salvar como PDF</strong>.</span>
 </div></div>
 <main class="wrap">
+{andamento}
 {erro}
 {conteudo}
 {html_terminal(linhas)}
 <p class="rodape">Relatório gerado por aplicar_patches_git_nfe.sh · {esc(os.path.abspath(a.saida))}</p>
 </main>
 <script>{JS}</script>
+<script>{js_atualizacao(a.estado_js, a.estado_id, a.em_andamento)}</script>
 </body>
 </html>
 """
