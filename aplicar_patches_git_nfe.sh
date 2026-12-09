@@ -673,6 +673,49 @@ def cita(numero, mensagem):
 
 commits_locais = git_log("HEAD")
 commits_upstream = git_log(f"HEAD..{upstream_ref}")
+# Data de cada commit do upstream (para saber se é anterior à publicação da versão da NT)
+try:
+    datas_upstream = dict(l.split("\t", 1) for l in subprocess.run(
+        ["git", "log", "--format=%h%x09%cs", f"HEAD..{upstream_ref}"], capture_output=True, text=True,
+        check=True).stdout.splitlines() if "\t" in l)
+except (OSError, subprocess.CalledProcessError):
+    datas_upstream = {}
+
+def nome_no_portal(link):
+    """Nome original do PDF da NT (Content-Disposition), sem baixar o arquivo (só cabeçalhos)."""
+    cookies = os.path.join(tmp, "cookies_nome")
+    try:
+        cab = subprocess.run(["curl", "-sIL", "--max-time", "20", "-A", "Mozilla/5.0", "-c", cookies,
+                              "-b", cookies, link], capture_output=True, check=True).stdout.decode("latin-1")
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    m = re.findall(r'(?im)^content-disposition:.*?filename="?([^";\r\n]+)"?', cab)
+    nome = m[-1].strip() if m else ""
+    try:   # nomes com acento chegam como latin-1
+        nome = nome.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    return os.path.basename(nome)
+
+def salvar_como(link, v_portal, publicada, novos):
+    """Nome sugerido para salvar o PDF de uma NT que vem na próxima atualização (HEAD..upstream):
+    "<commit mais recente>-PR<n>-PR<n>-<nome original>-ok.pdf", ou "-pendente-vX.YY" em vez de
+    "-ok" quando os commits citam versão anterior à do portal ou, sem versão citada, são todos
+    anteriores à publicação desta versão. NT não citada nesses commits: None (fica o nome original).
+    """
+    if not novos:
+        return None
+    prs = sorted({int(n) for _, s, _ in novos for n in re.findall(r"\(#(\d+)\)", s)})
+    citadas = [c for _, _, c in novos if c]
+    if v_portal and citadas:
+        pendente = max(citadas) < v_portal
+    elif v_portal:
+        pendente = all((d := datas_upstream.get(h, "")) and d < publicada.isoformat() for h, _, _ in novos)
+    else:
+        pendente = False
+    raiz, ext = os.path.splitext(nome_no_portal(link) or "<nome do portal>.pdf")
+    sufixo = f"-pendente-{fmt_versao(v_portal)}" if pendente else "-ok"
+    return novos[0][0] + "".join(f"-PR{n}" for n in prs) + f"-{raiz}{sufixo}{ext or '.pdf'}"
 try:
     prs = json.loads(ler("prs.json") or "null")
 except ValueError:
@@ -749,6 +792,7 @@ for publicada, nome, numero, v_portal, assunto, link in sorted(nts, key=lambda n
         cor = AMARELO if (maior and v_portal and maior < v_portal) else VERDE
         situacao(cor, f"✔ na sua branch ({txt})", "branch")
     novos = [(h, s, c) for h, s in commits_upstream if (c := cita(numero, s)) is not None]
+    nome_sugerido = salvar_como(link, v_portal, publicada, novos)
     if novos:
         tag = primeira_tag(novos[-1][0])
         onde = f"em versão nova, a partir da {tag}" if tag else "no master do upstream, ainda sem release"
@@ -773,10 +817,11 @@ for publicada, nome, numero, v_portal, assunto, link in sorted(nts, key=lambda n
         f"                {CINZA}{assunto}{RESET}",
         f"                Página:   {nt_url}",
         f"                Download: {link}",
-    ]))
+    ] + ([f"                Salvar como: {nome_sugerido}"] if nome_sugerido else [])))
     dados["nts"].append({"data": publicada.isoformat(), "nome": nome, "numero": numero,
                          "conjunta": nome.startswith("NT Conjunta"), "versao": fmt_versao(v_portal),
-                         "assunto": assunto, "pagina": nt_url, "download": link, "situacoes": sits})
+                         "assunto": assunto, "pagina": nt_url, "download": link, "situacoes": sits,
+                         "salvar_como": nome_sugerido})
 
 # ---------------------------------------------------------------- 2. Cronograma
 # Monta cada data do cronograma como um bloco de linhas: (data, [linhas])

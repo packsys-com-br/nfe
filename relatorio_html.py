@@ -349,9 +349,18 @@ def html_nt(nt):
     <div class="links">
       <a class="link-btn" href="{esc(nt["download"])}" target="_blank" rel="noopener">⬇ PDF da NT</a>
       <a class="link-btn secundario" href="{esc(nt["pagina"])}" target="_blank" rel="noopener">Portal da NF-e</a>
-    </div>
+    </div>{html_salvar_como(nt.get("salvar_como"))}
   </div>
 </article>'''
+
+
+def html_salvar_como(nome):
+    """Nome sugerido para salvar o PDF (NT que vem na próxima atualização), para copiar e colar."""
+    if not nome:
+        return ""
+    return (f'\n    <div class="salvar-como">Salva como: <code>{esc(nome)}</code>'
+            f'<button class="btn-copiar no-print" type="button" data-copiar="{esc(nome)}" '
+            f'title="Copiar o nome para colar na janela de salvar">Copiar</button></div>')
 
 
 def html_evento(ev):
@@ -558,6 +567,10 @@ h3.mes.ano{font-size:16px;color:var(--azul);letter-spacing:.02em}
 .p-ok{background:var(--ok-bg);color:var(--ok);border-color:#b9e0c5}
 .p-aviso{background:var(--aviso-bg);color:var(--aviso);border-color:#f1d79a}
 .p-erro{background:var(--erro-bg);color:var(--erro);border-color:#f3b8b3}
+.salvar-como{font-size:12px;color:var(--suave);margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.salvar-como code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--texto);background:#f3f5f8;border:1px solid var(--borda);border-radius:4px;padding:2px 6px;user-select:all;word-break:break-all}
+.btn-copiar{font:inherit;font-size:12px;font-weight:600;color:var(--azul);background:#fff;border:1px solid var(--azul);border-radius:6px;padding:2px 10px;cursor:pointer}
+.btn-copiar.copiado{color:var(--ok);border-color:var(--ok)}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .link-btn{font-size:12px;font-weight:600;border:1px solid var(--azul);border-radius:6px;padding:4px 10px;background:var(--azul);color:#fff}
 .link-btn.secundario{background:#fff;color:var(--azul)}
@@ -681,6 +694,35 @@ JS = r"""
     th.addEventListener('click', () => ordenar(th));
     th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ordenar(th); } });
   });
+
+  // --- "Copiar" do nome sugerido para salvar o PDF da NT ---
+  function copiarAntigo(texto){
+    const t = document.createElement('textarea');
+    t.value = texto; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {} finally { t.remove(); }
+    return ok;
+  }
+  function copiar(texto){
+    // API moderna; se o navegador negar, tenta o método antigo
+    const api = navigator.clipboard && navigator.clipboard.writeText
+      ? navigator.clipboard.writeText(texto).then(() => true, () => copiarAntigo(texto))
+      : Promise.resolve(copiarAntigo(texto));
+    return api;
+  }
+  document.querySelectorAll('[data-copiar]').forEach(bt => bt.addEventListener('click', () => {
+    copiar(bt.dataset.copiar).then(ok => {
+      if (!ok) {
+        // Sem acesso à área de transferência: deixa o nome selecionado para copiar com Cmd+C
+        const code = bt.parentNode.querySelector('code'), r = document.createRange();
+        r.selectNodeContents(code);
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      }
+      bt.textContent = ok ? '✔ Copiado' : 'Selecionado: use ⌘C'; bt.classList.add('copiado');
+      setTimeout(() => { bt.textContent = 'Copiar'; bt.classList.remove('copiado'); }, 2500);
+    });
+  }));
 
   // --- exportação para PDF (impressão do navegador -> "Salvar como PDF") ---
   const btTudo = $('pdf-tudo'), btFiltro = $('pdf-filtro');
