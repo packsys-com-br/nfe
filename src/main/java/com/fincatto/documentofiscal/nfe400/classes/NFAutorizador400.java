@@ -49,7 +49,7 @@ public enum NFAutorizador400 {
 
         @Override
         public String getConsultaCadastro(final DFAmbiente ambiente) {
-            return null;
+            return DFAmbiente.HOMOLOGACAO.equals(ambiente) ? "https://homnfe.sefaz.am.gov.br/services2/services/CadConsultaCadastro4" : "https://nfe.sefaz.am.gov.br/services2/services/CadConsultaCadastro4";
         }
 
         @Override
@@ -1022,7 +1022,7 @@ public enum NFAutorizador400 {
 
         @Override
         public String getNfceConsultaCadastro(final DFAmbiente ambiente) {
-            return DFAmbiente.HOMOLOGACAO.equals(ambiente) ? "https://homologacao.nfce.sefa.pr.gov.br/nfce/CadConsultaCadastro4?wsdl" : "https://nfce.sefa.pr.gov.br/nfce/CadConsultaCadastro4?wsdl";
+            return DFAmbiente.HOMOLOGACAO.equals(ambiente) ? "https://homologacao.nfe.sefa.pr.gov.br/nfe/CadConsultaCadastro4?wsdl" : "https://nfe.sefa.pr.gov.br/nfe/CadConsultaCadastro4?wsdl";
         }
 
         @Override
@@ -1088,7 +1088,7 @@ public enum NFAutorizador400 {
 
         @Override
         public String getConsultaCadastro(final DFAmbiente ambiente) {
-            return DFAmbiente.HOMOLOGACAO.equals(ambiente) ? "https://cad.sefazrs.rs.gov.br/ws/cadconsultacadastro/cadconsultacadastro4.asmx" : "https://cad.sefazrs.rs.gov.br/ws/cadconsultacadastro/cadconsultacadastro4.asmx";
+            return DFAmbiente.HOMOLOGACAO.equals(ambiente) ? "https://cad-homologacao.svrs.rs.gov.br/ws/cadconsultacadastro/cadconsultacadastro4.asmx" : "https://cad.svrs.rs.gov.br/ws/cadconsultacadastro/cadconsultacadastro4.asmx";
         }
 
         @Override
@@ -1225,6 +1225,16 @@ public enum NFAutorizador400 {
         @Override
         public String getNFeDistribuicaoDFe(final DFAmbiente ambiente) {
             throw new UnsupportedOperationException("N\u00e3o suportado!");
+        }
+
+        @Override
+        public String getNfceListagemChaves(final DFAmbiente ambiente) {
+            return DFAmbiente.HOMOLOGACAO.equals(ambiente) ? "https://homologacao.nfce.fazenda.sp.gov.br/ws/NFCeListagemChaves.asmx" : "https://nfce.fazenda.sp.gov.br/ws/NFCeListagemChaves.asmx";
+        }
+
+        @Override
+        public String getNfceDownloadXML(final DFAmbiente ambiente) {
+            return DFAmbiente.HOMOLOGACAO.equals(ambiente) ? "https://homologacao.nfce.fazenda.sp.gov.br/ws/NFCeDownloadXML.asmx" : "https://nfce.fazenda.sp.gov.br/ws/NFCeDownloadXML.asmx";
         }
 
         @Override
@@ -1625,6 +1635,14 @@ public enum NFAutorizador400 {
 
     public abstract String getNFeDistribuicaoDFe(final DFAmbiente ambiente);
 
+    public String getNfceListagemChaves(final DFAmbiente ambiente) {
+        throw new UnsupportedOperationException("Servico exclusivo da SEFAZ-SP");
+    }
+
+    public String getNfceDownloadXML(final DFAmbiente ambiente) {
+        throw new UnsupportedOperationException("Servico exclusivo da SEFAZ-SP");
+    }
+
     public abstract DFUnidadeFederativa[] getUFs();
 
     public static NFAutorizador400 valueOfCodigoUF(final DFUnidadeFederativa uf) {
@@ -1666,7 +1684,7 @@ public enum NFAutorizador400 {
 
     public static List<DFUnidadeFederativa> getUfsPossuemServicoConsultaCadastro() {
         return Arrays.asList(DFUnidadeFederativa.AC, DFUnidadeFederativa.ES, DFUnidadeFederativa.RN, DFUnidadeFederativa.PB, DFUnidadeFederativa.SC, //SVRS
-                DFUnidadeFederativa.BA, DFUnidadeFederativa.CE, DFUnidadeFederativa.GO, DFUnidadeFederativa.MG, DFUnidadeFederativa.MS, DFUnidadeFederativa.MT, DFUnidadeFederativa.PE,
+                DFUnidadeFederativa.AM, DFUnidadeFederativa.BA, DFUnidadeFederativa.CE, DFUnidadeFederativa.GO, DFUnidadeFederativa.MG, DFUnidadeFederativa.MS, DFUnidadeFederativa.MT, DFUnidadeFederativa.PE,
                 DFUnidadeFederativa.PR, DFUnidadeFederativa.RS, DFUnidadeFederativa.SP);
     }
 

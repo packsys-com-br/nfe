@@ -36,6 +36,17 @@ public class CTeNotaInfoInformacoesRelativasImpostosICMS extends DFBase {
     @Element(name = "ICMSSN", required = false)
     private CTeNotaInfoInformacoesRelativasImpostosICMSSN icmssn;
 
+    @Element(name = "gICMSPrevistoPagtoAntecip", required = false)
+    private CTeNotaInfoInformacoesRelativasImpostosICMSPrevistoPagtoAntecip grupoIcmsPrevistoPagamentoAntecipado;
+
+    public CTeNotaInfoInformacoesRelativasImpostosICMSPrevistoPagtoAntecip getGrupoIcmsPrevistoPagamentoAntecipado() {
+        return grupoIcmsPrevistoPagamentoAntecipado;
+    }
+
+    public void setGrupoIcmsPrevistoPagamentoAntecipado(CTeNotaInfoInformacoesRelativasImpostosICMSPrevistoPagtoAntecip grupoIcmsPrevistoPagamentoAntecipado) {
+        this.grupoIcmsPrevistoPagamentoAntecipado = grupoIcmsPrevistoPagamentoAntecipado;
+    }
+
     public CTeNotaInfoInformacoesRelativasImpostosICMS00 getIcms00() {
         return this.icms00;
     }
@@ -52,7 +63,7 @@ public class CTeNotaInfoInformacoesRelativasImpostosICMS extends DFBase {
     }
 
     /**
-     * Prestação sujeito à tributação com redução de BC do ICMS<
+     * Prestação sujeito à tributação com redução de BC do ICMS
      */
     public void setIcms20(final CTeNotaInfoInformacoesRelativasImpostosICMS20 icms20) {
         this.icms20 = icms20;

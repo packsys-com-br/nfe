@@ -2,6 +2,7 @@ package com.fincatto.documentofiscal.nfe400.classes.nota;
 
 import com.fincatto.documentofiscal.DFBase;
 import com.fincatto.documentofiscal.nfe400.classes.NFProdutoCompoeValorNota;
+import com.fincatto.documentofiscal.nfe400.classes.NFCodigoAtividadeSimplesNacional;
 import com.fincatto.documentofiscal.nfe400.converters.NFStringNullToEmptyConverter;
 import com.fincatto.documentofiscal.validadores.DFBigDecimalValidador;
 import com.fincatto.documentofiscal.validadores.DFIntegerValidador;
@@ -48,8 +49,8 @@ public class NFNotaInfoItemProduto extends DFBase {
     @Element(name = "cBenef", required = false)
     private String codigoBeneficioFiscalUF;
 
-    @Element(name = "gCred", required = false)
-    private NFNotaInfoItemProdutoGrupoCreditoPresumido grupoCreditoPresumido;
+    @ElementList(entry = "gCred", inline = true, required = false)
+    private List<NFNotaInfoItemProdutoGrupoCreditoPresumido> grupoCreditoPresumido;
 
     @Element(name = "EXTIPI", required = false)
     private String extipi;
@@ -68,6 +69,12 @@ public class NFNotaInfoItemProduto extends DFBase {
 
     @Element(name = "vProd")
     private String valorTotalBruto;
+
+    @Element(name = "vUnComLiq", required = false)
+    private String valorLiquidoUnitario;
+
+    @Element(name = "vProdLiq", required = false)
+    private String valorLiquidoTotal;
 
     @Element(name = "cEANTrib", required = false)
     @Convert(NFStringNullToEmptyConverter.class)
@@ -102,6 +109,12 @@ public class NFNotaInfoItemProduto extends DFBase {
 
     @Element(name = "indBemMovelUsado", required = false)
     private String indicadorBemMovelUsado;
+
+    /**
+     * I17d - Código de atividade do Simples Nacional (NT 2026.005)
+     */
+    @Element(name = "cAtivSN", required = false)
+    private NFCodigoAtividadeSimplesNacional codigoAtividadeSimplesNacional;
 
     @ElementList(entry = "DI", inline = true, required = false)
     private List<NFNotaInfoItemProdutoDeclaracaoImportacao> declaracoesImportacao;
@@ -154,7 +167,7 @@ public class NFNotaInfoItemProduto extends DFBase {
     }
 
     /**
-     * @deprecated  substituido por {@link #setCodigoDeBarrasGtin()}
+     * @deprecated  substituido por {@link #setCodigoDeBarrasGtin(String)}
      */
     @Deprecated
     public void setCodigoDeBarras(final String codigoDeBarras) {
@@ -207,8 +220,16 @@ public class NFNotaInfoItemProduto extends DFBase {
         this.valorTotalBruto = DFBigDecimalValidador.tamanho15Com2CasasDecimais(valorTotalBruto, "Valor Total Bruto Produto");
     }
 
+    public void setValorLiquidoUnitario(final BigDecimal valorLiquidoUnitario) {
+        this.valorLiquidoUnitario = DFBigDecimalValidador.tamanho21ComAte10CasasDecimais(valorLiquidoUnitario, "Valor Líquido Unitário");
+    }
+
+    public void setValorLiquidoTotal(final BigDecimal valorLiquidoTotal) {
+        this.valorLiquidoTotal = DFBigDecimalValidador.tamanho15Com2CasasDecimais(valorLiquidoTotal, "Valor Líquido Total");
+    }
+
     /**
-     * @deprecated  substituido por {@link #setCodigoDeBarrasGtinTributavel()}
+     * @deprecated  substituido por {@link #setCodigoDeBarrasGtinTributavel(String)}
      */
     @Deprecated
     public void setCodigoDeBarrasTributavel(final String codigoDeBarras) {
@@ -352,7 +373,7 @@ public class NFNotaInfoItemProduto extends DFBase {
     }
 
     public void setGrupoCreditoPresumido(
-        final NFNotaInfoItemProdutoGrupoCreditoPresumido grupoCreditoPresumido) {
+        final List<NFNotaInfoItemProdutoGrupoCreditoPresumido> grupoCreditoPresumido) {
         this.grupoCreditoPresumido = grupoCreditoPresumido;
     }
 
@@ -416,6 +437,14 @@ public class NFNotaInfoItemProduto extends DFBase {
         return this.valorTotalBruto;
     }
 
+    public String getValorLiquidoUnitario() {
+        return this.valorLiquidoUnitario;
+    }
+
+    public String getValorLiquidoTotal() {
+        return this.valorLiquidoTotal;
+    }
+
     /**
      * @deprecated  substituido por {@link #getCodigoDeBarrasGtinTributavel()}
      */
@@ -462,6 +491,14 @@ public class NFNotaInfoItemProduto extends DFBase {
 
     public NFProdutoCompoeValorNota getCompoeValorNota() {
         return this.compoeValorNota;
+    }
+
+    public NFCodigoAtividadeSimplesNacional getCodigoAtividadeSimplesNacional() {
+        return codigoAtividadeSimplesNacional;
+    }
+
+    public void setCodigoAtividadeSimplesNacional(final NFCodigoAtividadeSimplesNacional codigoAtividadeSimplesNacional) {
+        this.codigoAtividadeSimplesNacional = codigoAtividadeSimplesNacional;
     }
 
     public String getIndicadorBemMovelUsado() {
@@ -524,7 +561,7 @@ public class NFNotaInfoItemProduto extends DFBase {
         return this.rastros;
     }
 
-    public NFNotaInfoItemProdutoGrupoCreditoPresumido getGrupoCreditoPresumido() {
+    public List<NFNotaInfoItemProdutoGrupoCreditoPresumido> getGrupoCreditoPresumido() {
         return grupoCreditoPresumido;
     }
 

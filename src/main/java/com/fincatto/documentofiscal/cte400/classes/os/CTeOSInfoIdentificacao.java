@@ -7,6 +7,8 @@ import com.fincatto.documentofiscal.DFUnidadeFederativa;
 import com.fincatto.documentofiscal.cte.CTTipoEmissao;
 import com.fincatto.documentofiscal.cte.CTeConfig;
 import com.fincatto.documentofiscal.cte400.classes.*;
+import com.fincatto.documentofiscal.cte400.classes.nota.CTeNotaInfoIdeGrupoCompraGovernamental;
+import com.fincatto.documentofiscal.cte400.classes.nota.CTeNotaInfoIdeGrupoMultaJuros;
 import com.fincatto.documentofiscal.validadores.DFIntegerValidador;
 import com.fincatto.documentofiscal.validadores.DFStringValidador;
 import org.simpleframework.xml.Element;
@@ -112,6 +114,12 @@ public class CTeOSInfoIdentificacao extends DFBase {
 
     @Element(name = "xJust", required = false)
     private String justificativa;
+
+    @Element(name = "gCompraGov", required = false)
+    private CTeNotaInfoIdeGrupoCompraGovernamental grupoCompraGovernamental;
+
+    @Element(name = "gMultaJuros", required = false)
+    private CTeNotaInfoIdeGrupoMultaJuros grupoMultaJuros;
 
     public DFUnidadeFederativa getCodigoUF() {
         return this.codigoUF;
@@ -505,5 +513,28 @@ public class CTeOSInfoIdentificacao extends DFBase {
 
     public void setIdentificacaoUfPercursos(List<CTeOSInfoIdentificacaoUfPercurso> identificacaoUfPercursos) {
         this.identificacaoUfPercursos = identificacaoUfPercursos;
+    }
+
+    public CTeNotaInfoIdeGrupoCompraGovernamental getGrupoCompraGovernamental() {
+        return this.grupoCompraGovernamental;
+    }
+
+    /**
+     * Grupo de Compras Governamentais
+     */
+    public void setGrupoCompraGovernamental(final CTeNotaInfoIdeGrupoCompraGovernamental grupoCompraGovernamental) {
+        this.grupoCompraGovernamental = grupoCompraGovernamental;
+    }
+
+    public CTeNotaInfoIdeGrupoMultaJuros getGrupoMultaJuros() {
+        return this.grupoMultaJuros;
+    }
+
+    /**
+     * NT 2026.004 v1.01 - Grupo de informacoes de multa e juros.<br>
+     * Informar quando o CT-e for de multa e juros referente a um CT-e emitido anteriormente.
+     */
+    public void setGrupoMultaJuros(final CTeNotaInfoIdeGrupoMultaJuros grupoMultaJuros) {
+        this.grupoMultaJuros = grupoMultaJuros;
     }
 }
