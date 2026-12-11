@@ -27,22 +27,39 @@
 #        * arquivos de teste removidos no fork -> mantém removidos;
 #        * pom.xml -> aceita o do upstream e reaplica os patches locais
 #          (java.version e xmlsec, configuráveis abaixo).
+#    - Antes de concluir o merge (com ou sem conflito), aplica os padrões do fork,
+#      no mesmo commit do merge:
+#        * remove src/test, inclusive os testes NOVOS do upstream (o fork não
+#          mantém testes);
+#        * reaplica java.version e xmlsec no pom.xml, mesmo quando o pom.xml
+#          mesclou sem conflito.
+#      Código do upstream que use recursos do Java 9+ não é adaptado sozinho: o
+#      'mvn clean install' (com --release 8) aponta os pontos a ajustar.
 #    - Oferece o push da branch (substitui o botão 'Sync Fork' do GitHub).
-#    - Oferece preparar os projetos consumidores da biblioteca, configurados
-#      na lista PROJETOS_DIRS (hoje: ipack-git e bwWeb_aws-git):
-#        * exibe um menu numerado com os projetos e a branch atual de cada um
-#          (0 ou Enter vazio = nenhum / encerrar);
-#        * no projeto escolhido, cria (ou muda para) a mesma branch nfe_XXXX,
-#          a partir da branch atual DAQUELE projeto, e atualiza a propriedade
-#          <nfe.version> no pom.xml (sem commit);
-#        * em seguida pergunta "Deseja aplicar para outro projeto? (s/N)";
-#          com 's' o menu volta, marcando os já preparados com ✔;
+#    - Logo depois do 's', pergunta quais projetos consumidores da biblioteca
+#      devem ir para a nova versão. Os projetos são descobertos sozinhos: todo
+#      repositório git na mesma pasta do fork (a pasta-pai dele, seja qual for
+#      o nome e o sistema operacional) cujo pom.xml dependa de
+#      com.github.wmixvideo:nfe (ou com.github.fincatto:nfe):
+#        * o menu mostra cada projeto com a branch atual e a versão em uso;
+#          aceita um número, vários (ex.: 1,4), T = todos ou 0/Enter = nenhum;
+#        * projetos em versão principal mais antiga (ex.: 4.x quando a nova é 5.x)
+#          aparecem com aviso e não entram no T: só se escolhidos pelo número;
+#        * depois do merge do fork (e só se ele der certo), em cada projeto
+#          escolhido cria (ou muda para) a mesma branch nfe_XXXX, a partir da
+#          branch atual DAQUELE projeto, e atualiza a versão no pom.xml, seja na
+#          propriedade (ex.: <nfe.version>) ou direto no <version> da
+#          dependência (sem commit);
 #        * ao final, avisa quais projetos ficaram sem preparar.
+#    - Se o fork já está na última versão (ex.: o merge teve conflito e foi
+#      concluído à mão com 'git commit'), mas algum projeto consumidor ainda usa
+#      uma versão anterior, lista esses projetos e mostra direto o mesmo menu
+#      de seleção (projetos já na versão do fork aparecem com ✔ e não entram no T).
 # 3. Verifica java/xmlsec no pom.xml e o status de sincronização das branches.
 #
 # Antes de rodar: deixe cada projeto consumidor na branch base correta, pois a
 # branch nfe_XXXX nasce da branch atual de cada repositório (fork incluído).
-# Para incluir outro projeto consumidor, adicione o caminho em PROJETOS_DIRS.
+# Para procurar os projetos em outra pasta: PROJETOS_BASE_DIR=/outra/pasta ./aplicar_patches_git_nfe.sh
 #
 # Passos que continuam manuais: compilar o fork e os projetos consumidores na
 # IDE, testar a emissão das NF-es e fazer commit/push nos projetos consumidores.
@@ -59,6 +76,9 @@
 #    aba se atualiza sozinha a cada pergunta e no fim da execução.
 #    Os relatórios ficam em RELATORIO_DIR (ignorado pelo git).
 #
+# Funciona no macOS, no Linux e no Windows pelo Git Bash (ou WSL). Requer git, curl
+# e jq; python 3.8+ para o cronograma e o relatório HTML (python3, python ou py).
+#
 # Uso: ./aplicar_patches_git_nfe.sh                (em terminal interativo, na raiz do fork)
 #      ./aplicar_patches_git_nfe.sh --cronograma   (só o cronograma e as Notas Técnicas)
 #      Acrescente --sem-relatorio para não gerar nem abrir o relatório HTML.
@@ -72,16 +92,19 @@ UPSTREAM_REMOTE="upstream"
 UPSTREAM_BRANCH="master"
 
 # Patches locais que são reaplicados no pom.xml após o merge de uma nova versão
-LOCAL_JAVA_VERSION="1.8"
+# Java 8 escrito como "8": desde a 5.1.15 o pom usa <release>${java.version}</release>,
+# e o javac --release não aceita "1.8" (o "8" também serve para <source>/<target>).
+LOCAL_JAVA_VERSION="8"
 LOCAL_XMLSEC_VERSION="3.0.6"
 
-# Projetos consumidores da biblioteca (recebem branch nova e atualização do <nfe.version>).
-# Para incluir outro projeto, basta adicionar o caminho nesta lista.
-PROJETOS_DIRS=(
-    "/Users/ericgravescamollez/Dev/Projects/NetBeansProjects/ipack-git"
-    "/Users/ericgravescamollez/Dev/Projects/NetBeansProjects/bwWeb_aws-git"
-)
-PROJETO_NFE_PROPERTY="nfe.version"
+# Projetos consumidores da biblioteca (recebem branch nova e a versão nova no pom.xml).
+# Vazia = descobre sozinho: repositórios git dentro de PROJETOS_BASE_DIR que dependem da
+# biblioteca. Preencha só para fixar a lista (caminhos completos), ignorando a busca.
+PROJETOS_DIRS=()
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# Pasta onde procurar os projetos: por padrão, a pasta onde está o fork (a pasta-pai dele)
+PROJETOS_BASE_DIR="${PROJETOS_BASE_DIR:-$(dirname "${SCRIPT_DIR}")}"
+NFE_GROUP_IDS="com.github.wmixvideo com.github.fincatto"   # groupId da dependência (artifactId: nfe)
 
 # Cronograma da Reforma Tributária e Notas Técnicas (ver show_cronograma_nts).
 # Só é exibido com: ./aplicar_patches_git_nfe.sh --cronograma
@@ -92,13 +115,15 @@ NT_PORTAL_URL="https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoCont
 NT_MESES=12                                  # Notas Técnicas publicadas nos últimos N meses
 
 # Relatório HTML da execução (ver start_relatorio/mostrar_relatorio_parcial/finish_relatorio)
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 RELATORIO_DIR="${SCRIPT_DIR}/relatorios"
 RELATORIO_GERADOR="${SCRIPT_DIR}/relatorio_html.py"
 RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador
 
 # Preenchido durante a execução com os projetos efetivamente preparados
 PROJETOS_PREPARADOS=()
+PROJETOS_SELECIONADOS=()
+PROJ_DIR=()
+TAB=$'\t'
 
 # --- Cores para o output ---
 COLOR_GREEN='\033[0;32m'
@@ -107,11 +132,51 @@ COLOR_RED='\033[0;31m'
 COLOR_BLUE='\033[0;34m'
 COLOR_RESET='\033[0m'
 
+# --- Portabilidade (macOS, Linux e Windows/Git Bash) ---
+# Python 3.8+: no Windows costuma ser 'python' ou 'py -3' (o 'python3' pode ser só o atalho da Microsoft Store)
+PYTHON_CMD=()
+for CANDIDATO in "python3" "python" "py -3"; do
+    # shellcheck disable=SC2086
+    if command -v ${CANDIDATO%% *} > /dev/null 2>&1 \
+        && ${CANDIDATO} -c 'import sys; sys.exit(sys.version_info < (3, 8))' > /dev/null 2>&1; then
+        read -r -a PYTHON_CMD <<< "${CANDIDATO}"
+        break
+    fi
+done
+unset CANDIDATO
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8   # acentos e emojis também no console do Windows
+
+tem_python() { [[ ${#PYTHON_CMD[@]} -gt 0 ]]; }
+rodar_python() { "${PYTHON_CMD[@]}" "$@"; }
+
+# Edita um arquivo com sed sem 'sed -i' (que tem sintaxe diferente no macOS e no Linux/Git Bash).
+# Uso: sed_arquivo ARQUIVO EXPRESSÃO_SED
+sed_arquivo() {
+    local ARQ="$1" TMP_ARQ="${1}.tmp.$$" RC=0
+    LC_ALL=C sed -E "$2" "${ARQ}" > "${TMP_ARQ}" && cat "${TMP_ARQ}" > "${ARQ}" || RC=1
+    rm -f "${TMP_ARQ}"
+    return ${RC}
+}
+
+# Abre um arquivo no programa padrão do sistema (o navegador, no caso do relatório)
+abrir_arquivo() {
+    case "$(uname -s)" in
+        Darwin) open "$1" ;;
+        MINGW* | MSYS* | CYGWIN*)
+            if command -v cygpath > /dev/null 2>&1; then
+                cmd.exe //c start "" "$(cygpath -w "$1")" > /dev/null 2>&1
+            else
+                cmd.exe //c start "" "$1" > /dev/null 2>&1
+            fi ;;
+        *) if command -v xdg-open > /dev/null 2>&1; then xdg-open "$1" > /dev/null 2>&1 & fi ;;
+    esac
+}
+
 # --- Funções auxiliares ---
 start_relatorio() {
     # Copia tudo o que aparece no terminal (stdout e stderr) para um log, que vira o
     # relatório HTML. As perguntas (read -p) continuam aparecendo normalmente.
-    command -v python3 > /dev/null 2>&1 && [[ -f "${RELATORIO_GERADOR}" ]] || return 0
+    tem_python && [[ -f "${RELATORIO_GERADOR}" ]] || return 0
     RELATORIO_TMP=$(mktemp -d)
     RELATORIO_LOG="${RELATORIO_TMP}/saida.log"
     RELATORIO_JSON="${RELATORIO_TMP}/cronograma.json"
@@ -124,7 +189,13 @@ start_relatorio() {
     RELATORIO_ABERTO=0
     # Apaga estados de execuções anteriores (de mais de um dia)
     find "${RELATORIO_DIR}" -maxdepth 1 -name '.relatorio_*.estado.js' -mtime +0 -delete 2> /dev/null || true
-    mkfifo "${RELATORIO_TMP}/fifo"
+    # Sem fifo (pode faltar em alguns Git Bash no Windows): segue sem o relatório HTML
+    if ! mkfifo "${RELATORIO_TMP}/fifo" 2> /dev/null; then
+        echo -e "${COLOR_YELLOW}(Relatório HTML indisponível neste terminal: sem suporte a mkfifo.)${COLOR_RESET}"
+        rm -rf "${RELATORIO_TMP}"
+        unset RELATORIO_LOG
+        return 0
+    fi
     tee "${RELATORIO_LOG}" < "${RELATORIO_TMP}/fifo" &
     RELATORIO_TEE_PID=$!
     exec 3>&1 4>&2 > "${RELATORIO_TMP}/fifo" 2>&1
@@ -139,7 +210,7 @@ gerar_relatorio() {
     local ID="${RELATORIO_VERSAO}-${FASE}"
     local OPCOES=()
     [[ "${FASE}" == "andamento" ]] && OPCOES+=(--em-andamento)
-    python3 "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
+    rodar_python "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
         --json "${RELATORIO_JSON}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
         --estado-js "$(basename "${RELATORIO_ESTADO}")" --estado-id "${ID}" ${OPCOES[@]+"${OPCOES[@]}"} || return 1
     # Só depois do HTML pronto: a página aberta vê o estado novo e recarrega
@@ -149,11 +220,7 @@ gerar_relatorio() {
 abrir_relatorio() {
     [[ "${RELATORIO_ABRIR}" == "1" && "${RELATORIO_ABERTO}" == "0" ]] || return 0
     RELATORIO_ABERTO=1
-    if command -v open > /dev/null 2>&1; then
-        open "${RELATORIO_ARQUIVO}"
-    elif command -v xdg-open > /dev/null 2>&1; then
-        xdg-open "${RELATORIO_ARQUIVO}" > /dev/null 2>&1 &
-    fi
+    abrir_arquivo "${RELATORIO_ARQUIVO}" || true
 }
 
 # Chamada antes de cada pergunta no terminal: mostra no navegador o que já foi
@@ -216,6 +283,7 @@ check_latest_nfe_version() {
         echo -e "  - ${COLOR_GREEN}🎉 Você está na última versão da NF-e.${COLOR_RESET}"
         show_unreleased_changes
         show_open_pull_requests
+        oferecer_projetos_consumidores
     else
         NEWEST=$(printf '%s\n%s\n' "$LOCAL_VERSION_CLEAN" "$LATEST_TAG" | sort -V | tail -n1)
         if [[ "$NEWEST" == "$LATEST_TAG" ]]; then
@@ -241,8 +309,8 @@ resolve_merge_conflicts() {
     if git status --porcelain | grep -q '^UU pom.xml'; then
         echo "    - pom.xml: usando a versão nova do upstream e reaplicando patches locais (java ${LOCAL_JAVA_VERSION}, xmlsec ${LOCAL_XMLSEC_VERSION})..."
         git checkout --theirs -- pom.xml
-        sed -i '' -E "s|<java.version>[^<]*</java.version>|<java.version>${LOCAL_JAVA_VERSION}</java.version>|" pom.xml
-        sed -i '' -E "/<artifactId>xmlsec<\/artifactId>/{n;s|<version>[^<]*</version>|<version>${LOCAL_XMLSEC_VERSION}</version>|;}" pom.xml
+        sed_arquivo pom.xml "s|<java.version>[^<]*</java.version>|<java.version>${LOCAL_JAVA_VERSION}</java.version>|"
+        sed_arquivo pom.xml "/<artifactId>xmlsec<\/artifactId>/{n;s|<version>[^<]*</version>|<version>${LOCAL_XMLSEC_VERSION}</version>|;}"
         git add pom.xml
     fi
 
@@ -250,25 +318,274 @@ resolve_merge_conflicts() {
     if [[ -n "$(git diff --name-only --diff-filter=U)" ]]; then
         return 1
     fi
-    git commit --no-edit --quiet
-    return 0
+    return 0   # o commit do merge é feito depois de aplicar_padroes_fork
 }
 
-# Prepara UM projeto consumidor: cria/muda para a branch nfe_XXXX e atualiza o <nfe.version>.
-# Retorna 1 (sem abortar o script) se algo impedir a preparação.
-prepare_consumer_project() {
-    local DIR="$1"
-    local NOME
-    NOME=$(basename "${DIR}")
+# Padrões do fork aplicados em todo merge de versão nova, antes do commit do merge
+# (também quando não houve conflito, caso em que resolve_merge_conflicts não roda).
+aplicar_padroes_fork() {
+    local QTD
+    # 1. O fork não mantém testes: remove também os testes novos trazidos pelo upstream
+    QTD=$(git ls-files -- src/test | wc -l | tr -d ' ')
+    if [[ "${QTD}" -gt 0 ]]; then
+        echo "    - Removendo ${QTD} arquivo(s) de teste trazidos pelo upstream (o fork não mantém testes)..."
+        git rm -r -q -f -- src/test   # -f: os testes novos ainda estão só no índice do merge
+    fi
 
-    if [[ ! -d "${DIR}/.git" ]]; then
-        echo -e "  - ${COLOR_RED}'${DIR}' não é um repositório git. Projeto ignorado.${COLOR_RESET}"
-        return 1
+    # 2. pom.xml: java.version e xmlsec do fork, mesmo se o pom.xml mesclou sem conflito
+    sed_arquivo pom.xml "s|<java.version>[^<]*</java.version>|<java.version>${LOCAL_JAVA_VERSION}</java.version>|"
+    sed_arquivo pom.xml "/<artifactId>xmlsec<\/artifactId>/{n;s|<version>[^<]*</version>|<version>${LOCAL_XMLSEC_VERSION}</version>|;}"
+    if ! git diff --quiet -- pom.xml; then
+        echo "    - pom.xml: reaplicando patches locais (java ${LOCAL_JAVA_VERSION}, xmlsec ${LOCAL_XMLSEC_VERSION})..."
+        git add pom.xml
     fi
-    if [[ ! -f "${DIR}/pom.xml" ]] || ! grep -q "<${PROJETO_NFE_PROPERTY}>" "${DIR}/pom.xml"; then
-        echo -e "  - ${COLOR_RED}pom.xml de '${NOME}' não possui a propriedade <${PROJETO_NFE_PROPERTY}>. Projeto ignorado.${COLOR_RESET}"
-        return 1
+}
+
+# --- Projetos consumidores da biblioteca ---
+
+# Lê no pom.xml a dependência da biblioteca (groupId em NFE_GROUP_IDS, artifactId nfe).
+# Escreve "<propriedade><TAB><versão>": a propriedade fica vazia quando a versão está
+# fixa no <version> da dependência. Não escreve nada se o projeto não usa a biblioteca.
+# Ignora comentários XML (ex.: <!--<version>3.0.7</version>-->).
+ler_dependencia_nfe() {
+    LC_ALL=C awk -v grupos="${NFE_GROUP_IDS}" '
+        BEGIN { n = split(grupos, g, " "); for (i = 1; i <= n; i++) ok[g[i]] = 1 }
+        {
+            sub(/\r$/, "")
+            # Remove os comentários, inclusive os de várias linhas
+            linha = ""
+            while (length($0) > 0) {
+                if (comentario) {
+                    f = index($0, "-->")
+                    if (!f) { $0 = ""; break }
+                    $0 = substr($0, f + 3); comentario = 0
+                } else {
+                    i = index($0, "<!--")
+                    if (!i) { linha = linha $0; break }
+                    linha = linha substr($0, 1, i - 1); $0 = substr($0, i + 4); comentario = 1
+                }
+            }
+            $0 = linha
+        }
+        /<properties>/ { em_props = 1 }
+        /<\/properties>/ { em_props = 0 }
+        em_props && match($0, /<[A-Za-z0-9_.-]+>[^<]*<\//) {
+            t = substr($0, RSTART + 1, RLENGTH - 3); p = index(t, ">")
+            nome = substr(t, 1, p - 1); if (!(nome in props)) props[nome] = substr(t, p + 1)
+        }
+        # Dentro de <exclusions> há outros groupId/artifactId: não são os da dependência
+        /<exclusions>/ { excl = 1 }
+        /<dependency>/ { dep = 1; excl = 0; grp = art = ver = "" }
+        dep && !excl && match($0, /<groupId>[^<]*<\/groupId>/) { grp = substr($0, RSTART + 9, RLENGTH - 19) }
+        dep && !excl && match($0, /<artifactId>[^<]*<\/artifactId>/) { art = substr($0, RSTART + 12, RLENGTH - 25) }
+        dep && !excl && match($0, /<version>[^<]*<\/version>/) { ver = substr($0, RSTART + 9, RLENGTH - 19) }
+        /<\/exclusions>/ { excl = 0 }
+        /<\/dependency>/ {
+            if (dep && (grp in ok) && art == "nfe" && ver != "" && achou == "") achou = ver
+            dep = 0
+        }
+        END {
+            if (achou == "") exit
+            if (achou ~ /^\$\{.*\}$/) {
+                nome = substr(achou, 3, length(achou) - 3)
+                printf "%s\t%s\n", nome, props[nome]
+            } else printf "\t%s\n", achou
+        }' "$1" 2> /dev/null
+}
+
+# Troca a versão da biblioteca no pom.xml. $1 = pom.xml, $2 = propriedade (vazia = versão
+# fixa na dependência), $3 = versão nova. Só mexe na propriedade (dentro de <properties>) ou
+# no <version> da própria dependência da biblioteca; linhas comentadas ficam como estão. Preserva fim de linha CRLF.
+atualizar_dependencia_nfe() {
+    local POM="$1" PROP="$2" VERSAO="$3" TMP_POM="${1}.tmp.$$" RC=0 SEM_NL=0
+    # Sem quebra de linha no fim do arquivo: mantém assim (evita diff à toa)
+    [[ -n "$(tail -c 1 "${POM}")" ]] && SEM_NL=1
+    LC_ALL=C awk -v grupos="${NFE_GROUP_IDS}" -v prop="${PROP}" -v versao="${VERSAO}" -v sem_nl="${SEM_NL}" '
+        BEGIN { n = split(grupos, g, " "); for (i = 1; i <= n; i++) ok[g[i]] = 1 }
+        function out(x) { if (tem) printf "%s\n", pend; pend = x; tem = 1 }
+        function troca_tag(linha, tag,    ini, fim, a, b) {
+            ini = "<" tag ">"; fim = "</" tag ">"
+            if (index(linha, "<!--")) return linha
+            a = index(linha, ini); if (!a) return linha
+            b = index(substr(linha, a + length(ini)), fim); if (!b) return linha
+            return substr(linha, 1, a + length(ini) - 1) versao substr(linha, a + length(ini) + b - 1)
+        }
+        # Propriedade: só dentro de <properties> (o mesmo nome pode aparecer em plugins, ex.: <nfe.version>${nfe.version}</nfe.version>)
+        prop != "" && /<properties>/ { em_props = 1 }
+        prop != "" { out(em_props ? troca_tag($0, prop) : $0); if ($0 ~ /<\/properties>/) em_props = 0; next }
+        /<dependency>/ { dep = 1; nl = 0; excl = 0; grp = art = "" }
+        dep {
+            buf[++nl] = $0; ex[nl] = excl
+            if ($0 ~ /<exclusions>/) ex[nl] = excl = 1
+            if (!excl && !index($0, "<!--") && match($0, /<groupId>[^<]*<\/groupId>/)) grp = substr($0, RSTART + 9, RLENGTH - 19)
+            if (!excl && !index($0, "<!--") && match($0, /<artifactId>[^<]*<\/artifactId>/)) art = substr($0, RSTART + 12, RLENGTH - 25)
+            if ($0 ~ /<\/exclusions>/) excl = 0
+            if ($0 ~ /<\/dependency>/) {
+                alvo = (grp in ok) && art == "nfe"
+                for (i = 1; i <= nl; i++) out((alvo && !ex[i]) ? troca_tag(buf[i], "version") : buf[i])
+                dep = 0
+            }
+            next
+        }
+        { out($0) }
+        END {
+            for (i = 1; dep && i <= nl; i++) out(buf[i])
+            if (tem) printf (sem_nl == 1 ? "%s" : "%s\n"), pend
+        }' "${POM}" > "${TMP_POM}" \
+        && cat "${TMP_POM}" > "${POM}" || RC=1
+    rm -f "${TMP_POM}"
+    return ${RC}
+}
+
+# Monta a lista de projetos consumidores: PROJETOS_DIRS, se preenchida; senão, os
+# repositórios git diretamente dentro de PROJETOS_BASE_DIR (exceto o próprio fork).
+# Preenche PROJ_DIR, PROJ_PROP, PROJ_VER e PROJ_ANTIGO (1 = versão principal mais antiga).
+descobrir_projetos() {
+    local CANDIDATOS=() DIR INFO PROP VER MAIOR_NOVA
+    PROJ_DIR=(); PROJ_PROP=(); PROJ_VER=(); PROJ_ANTIGO=()
+    if [[ ${#PROJETOS_DIRS[@]} -gt 0 ]]; then
+        CANDIDATOS=("${PROJETOS_DIRS[@]}")
+    else
+        for DIR in "${PROJETOS_BASE_DIR}"/*/; do
+            [[ -d "${DIR}" ]] && CANDIDATOS+=("${DIR%/}")
+        done
     fi
+    MAIOR_NOVA="${LATEST_TAG%%.*}"
+    for DIR in ${CANDIDATOS[@]+"${CANDIDATOS[@]}"}; do
+        [[ -e "${DIR}/.git" && -f "${DIR}/pom.xml" ]] || continue
+        [[ "$(cd "${DIR}" && pwd)" == "${SCRIPT_DIR}" ]] && continue
+        INFO=$(ler_dependencia_nfe "${DIR}/pom.xml")
+        [[ -n "${INFO}" ]] || continue
+        PROP="${INFO%%"${TAB}"*}"
+        VER="${INFO#*"${TAB}"}"
+        PROJ_DIR+=("${DIR}")
+        PROJ_PROP+=("${PROP}")
+        PROJ_VER+=("${VER}")
+        if [[ "${VER%%.*}" =~ ^[0-9]+$ && "${VER%%.*}" -lt "${MAIOR_NOVA}" ]]; then
+            PROJ_ANTIGO+=(1)
+        else
+            PROJ_ANTIGO+=(0)
+        fi
+    done
+}
+
+# Menu logo depois do "Deseja criar a branch...?": escolhe os projetos que irão para a
+# versão nova. Preenche PROJETOS_SELECIONADOS com os índices escolhidos (pode ficar vazia).
+# $1 = apos_merge (padrão: chamado antes do merge do fork) | agora (fork já atualizado).
+selecionar_projetos() {
+    local MOMENTO="${1:-apos_merge}"
+    local TOTAL I NOME LARG=0 LARG_BR=0 BRANCH ESCOLHA TOKEN SEL INVALIDO TEM_ANTIGO=0 TEM_ATUAL=0
+    local BRANCHES=()
+    PROJETOS_SELECIONADOS=()
+    descobrir_projetos
+    TOTAL=${#PROJ_DIR[@]}
+
+    echo ""
+    if [[ "${TOTAL}" -eq 0 ]]; then
+        echo -e "  - ${COLOR_YELLOW}Nenhum projeto que use a biblioteca foi encontrado em '${PROJETOS_BASE_DIR}'.${COLOR_RESET}"
+        echo "    Só o fork será atualizado. (Para procurar em outra pasta: PROJETOS_BASE_DIR=/outra/pasta $0)"
+        return
+    fi
+
+    for ((I = 0; I < TOTAL; I++)); do
+        NOME=$(basename "${PROJ_DIR[$I]}")
+        BRANCH=$(git -C "${PROJ_DIR[$I]}" rev-parse --abbrev-ref HEAD 2> /dev/null || echo "?")
+        BRANCHES+=("${BRANCH}")
+        (( ${#NOME} > LARG )) && LARG=${#NOME}
+        (( ${#BRANCH} > LARG_BR )) && LARG_BR=${#BRANCH}
+    done
+
+    while true; do
+        echo -e "${COLOR_BLUE}  Selecione o projeto para atualizar a versão para ${LATEST_TAG}:${COLOR_RESET}"
+        echo "    (projetos que usam a biblioteca em ${PROJETOS_BASE_DIR})"
+        for ((I = 0; I < TOTAL; I++)); do
+            printf "    %2d) %-*s  branch atual: %-*s  versão: %s" "$((I + 1))" "${LARG}" \
+                "$(basename "${PROJ_DIR[$I]}")" "${LARG_BR}" "${BRANCHES[$I]}" "${PROJ_VER[$I]}"
+            if [[ "${PROJ_ANTIGO[$I]}" == "1" ]]; then
+                TEM_ANTIGO=1
+                echo -e "  ${COLOR_YELLOW}⚠ versão antiga (fora do T)${COLOR_RESET}"
+            elif [[ "${PROJ_VER[$I]}" == "${LATEST_TAG}" ]]; then
+                TEM_ATUAL=1
+                echo -e "  ${COLOR_GREEN}✔ já está na ${LATEST_TAG} (fora do T)${COLOR_RESET}"
+            else
+                echo ""
+            fi
+        done
+        if [[ "${TEM_ANTIGO}${TEM_ATUAL}" == "11" ]]; then
+            echo "     T) Todos (exceto as versões antigas e os já atualizados)"
+        elif [[ "${TEM_ANTIGO}" == "1" ]]; then
+            echo "     T) Todos (exceto as versões antigas)"
+        elif [[ "${TEM_ATUAL}" == "1" ]]; then
+            echo "     T) Todos (exceto os já atualizados)"
+        else
+            echo "     T) Todos"
+        fi
+        if [[ "${MOMENTO}" == "agora" ]]; then
+            echo "     0) Nenhum"
+        else
+            echo "     0) Nenhum (atualiza só o fork)"
+        fi
+        mostrar_relatorio_parcial
+        read -r -p "  Projeto(s) (ex.: 1 ou 1,4): " ESCOLHA
+
+        PROJETOS_SELECIONADOS=()
+        SEL=" "
+        INVALIDO=""
+        for TOKEN in ${ESCOLHA//,/ }; do
+            if [[ "${TOKEN}" == [Tt] ]]; then
+                for ((I = 0; I < TOTAL; I++)); do
+                    [[ "${PROJ_ANTIGO[$I]}" == "1" || "${PROJ_VER[$I]}" == "${LATEST_TAG}" ]] || SEL="${SEL}${I} "
+                done
+            elif [[ "${TOKEN}" == "0" ]]; then
+                :
+            elif [[ "${TOKEN}" =~ ^[0-9]+$ ]] && (( TOKEN >= 1 && TOKEN <= TOTAL )); then
+                SEL="${SEL}$((TOKEN - 1)) "
+            else
+                INVALIDO="${TOKEN}"
+                break
+            fi
+        done
+        if [[ -n "${INVALIDO}" ]]; then
+            echo -e "  - ${COLOR_RED}Opção inválida: '${INVALIDO}'. Digite números de 1 a ${TOTAL}, T ou 0.${COLOR_RESET}"
+            echo ""
+            continue
+        fi
+        # Mantém a ordem do menu e sem repetições
+        for ((I = 0; I < TOTAL; I++)); do
+            [[ "${SEL}" == *" ${I} "* ]] && PROJETOS_SELECIONADOS+=("${I}")
+        done
+        break
+    done
+
+    if [[ ${#PROJETOS_SELECIONADOS[@]} -eq 0 ]]; then
+        if [[ "${MOMENTO}" == "agora" ]]; then
+            echo -e "  - ${COLOR_YELLOW}Nenhum projeto selecionado: projetos consumidores não alterados.${COLOR_RESET}"
+        else
+            echo -e "  - ${COLOR_YELLOW}Nenhum projeto selecionado: só o fork será atualizado.${COLOR_RESET}"
+        fi
+    else
+        echo -n "  - Selecionado(s): "
+        for I in "${PROJETOS_SELECIONADOS[@]}"; do echo -n "$(basename "${PROJ_DIR[$I]}") "; done
+        if [[ "${MOMENTO}" == "agora" ]]; then
+            echo ""
+        else
+            echo "(serão preparados depois do merge do fork)."
+        fi
+        for I in "${PROJETOS_SELECIONADOS[@]}"; do
+            if [[ "${PROJ_ANTIGO[$I]}" == "1" ]]; then
+                echo -e "    ${COLOR_YELLOW}⚠ $(basename "${PROJ_DIR[$I]}") sai da ${PROJ_VER[$I]} direto para a ${LATEST_TAG}: revise a compilação com atenção.${COLOR_RESET}"
+            fi
+        done
+    fi
+}
+
+# Prepara UM projeto consumidor ($1 = índice em PROJ_DIR): cria/muda para a branch
+# nfe_XXXX e atualiza a versão da biblioteca no pom.xml. Retorna 1 (sem abortar o script)
+# se algo impedir a preparação.
+prepare_consumer_project() {
+    local IDX="$1" DIR NOME INFO
+    DIR="${PROJ_DIR[$IDX]}"
+    NOME=$(basename "${DIR}")
 
     echo ""
     echo -e "${COLOR_BLUE}  Preparando '${NOME}'...${COLOR_RESET}"
@@ -286,83 +603,75 @@ prepare_consumer_project() {
         fi
     fi
 
-    LC_ALL=C sed -i '' -E "s|<${PROJETO_NFE_PROPERTY}>[^<]*</${PROJETO_NFE_PROPERTY}>|<${PROJETO_NFE_PROPERTY}>${LATEST_TAG}</${PROJETO_NFE_PROPERTY}>|" "${DIR}/pom.xml"
-    NOVA_PROP=$(grep -o "<${PROJETO_NFE_PROPERTY}>[^<]*</${PROJETO_NFE_PROPERTY}>" "${DIR}/pom.xml" | sort -u | tr '\n' ' ')
-    echo -e "  - ${COLOR_GREEN}pom.xml de '${NOME}' atualizado: ${NOVA_PROP}${COLOR_RESET}"
+    # Relê o pom.xml da branch agora em uso (pode ser diferente se a branch já existia)
+    INFO=$(ler_dependencia_nfe "${DIR}/pom.xml")
+    if [[ -z "${INFO}" ]]; then
+        echo -e "  - ${COLOR_RED}O pom.xml de '${NOME}' nesta branch não depende da biblioteca. Versão não alterada.${COLOR_RESET}"
+        return 1
+    fi
+    if ! atualizar_dependencia_nfe "${DIR}/pom.xml" "${INFO%%"${TAB}"*}" "${LATEST_TAG}"; then
+        echo -e "  - ${COLOR_RED}Não foi possível atualizar o pom.xml de '${NOME}'.${COLOR_RESET}"
+        return 1
+    fi
+    INFO=$(ler_dependencia_nfe "${DIR}/pom.xml")
+    if [[ -n "${INFO%%"${TAB}"*}" ]]; then
+        echo -e "  - ${COLOR_GREEN}pom.xml de '${NOME}' atualizado: <${INFO%%"${TAB}"*}>${INFO#*"${TAB}"}</${INFO%%"${TAB}"*}>${COLOR_RESET}"
+    else
+        echo -e "  - ${COLOR_GREEN}pom.xml de '${NOME}' atualizado: dependência nfe na versão ${INFO#*"${TAB}"}${COLOR_RESET}"
+    fi
     echo "    (Alteração NÃO commitada — revise na IDE antes de commitar.)"
     PROJETOS_PREPARADOS+=("${NOME}")
     return 0
 }
 
-# Menu: escolhe o projeto consumidor a preparar e, ao final de cada um,
-# pergunta se deseja aplicar em outro projeto.
+# Prepara os projetos escolhidos em selecionar_projetos (chamada só depois do merge do fork)
 update_consumer_projects() {
-    local TOTAL=${#PROJETOS_DIRS[@]}
-    local FEITO=()
-    local I ESCOLHA RESPOSTA_OUTRO RESTANTES DIR NOME MARCA
-
-    [[ "$TOTAL" -eq 0 ]] && return
-
-    while true; do
-        echo ""
-        echo -e "${COLOR_BLUE}  --- Projetos consumidores (branch '${NEW_BRANCH}', <${PROJETO_NFE_PROPERTY}> ${LATEST_TAG}) ---${COLOR_RESET}"
-        for ((I = 0; I < TOTAL; I++)); do
-            DIR="${PROJETOS_DIRS[$I]}"
-            NOME=$(basename "${DIR}")
-            if [[ "${FEITO[$I]}" == "1" ]]; then
-                MARCA="${COLOR_GREEN}✔ já preparado${COLOR_RESET}"
-            elif [[ -d "${DIR}/.git" ]]; then
-                MARCA="(branch atual: $(git -C "${DIR}" rev-parse --abbrev-ref HEAD))"
-            else
-                MARCA="${COLOR_RED}(repositório não encontrado)${COLOR_RESET}"
-            fi
-            echo -e "    $((I + 1))) ${NOME}  ${MARCA}"
-        done
-        echo "    0) Nenhum / encerrar"
-        mostrar_relatorio_parcial
-        read -r -p "  Qual projeto deseja preparar? " ESCOLHA
-
-        if [[ "$ESCOLHA" == "0" || -z "$ESCOLHA" ]]; then
-            break
-        fi
-        if [[ ! "$ESCOLHA" =~ ^[0-9]+$ ]] || (( ESCOLHA < 1 || ESCOLHA > TOTAL )); then
-            echo -e "  - ${COLOR_RED}Opção inválida: '${ESCOLHA}'.${COLOR_RESET}"
-            continue
-        fi
-        I=$((ESCOLHA - 1))
-        if [[ "${FEITO[$I]}" == "1" ]]; then
-            echo -e "  - ${COLOR_YELLOW}'$(basename "${PROJETOS_DIRS[$I]}")' já foi preparado nesta execução.${COLOR_RESET}"
-            continue
-        fi
-
-        if prepare_consumer_project "${PROJETOS_DIRS[$I]}"; then
-            FEITO[$I]=1
-        fi
-
-        # Conta quantos projetos ainda não foram preparados
-        RESTANTES=0
-        for ((I = 0; I < TOTAL; I++)); do
-            [[ "${FEITO[$I]}" == "1" ]] || RESTANTES=$((RESTANTES + 1))
-        done
-        if [[ "$RESTANTES" -eq 0 ]]; then
-            echo -e "  - ${COLOR_GREEN}Todos os projetos consumidores foram preparados.${COLOR_RESET}"
-            break
-        fi
-
-        echo ""
-        mostrar_relatorio_parcial
-        read -r -p "  Deseja aplicar para outro projeto? (s/N) " RESPOSTA_OUTRO
-        if [[ ! "$RESPOSTA_OUTRO" =~ ^[SsYy]$ ]]; then
-            break
+    local I FEITOS=" "
+    for I in ${PROJETOS_SELECIONADOS[@]+"${PROJETOS_SELECIONADOS[@]}"}; do
+        if prepare_consumer_project "${I}"; then
+            FEITOS="${FEITOS}${I} "
         fi
     done
 
     # Lembra dos projetos que ficaram sem preparar
-    for ((I = 0; I < TOTAL; I++)); do
-        if [[ "${FEITO[$I]}" != "1" ]]; then
-            echo -e "  - ${COLOR_YELLOW}Projeto '$(basename "${PROJETOS_DIRS[$I]}")' não alterado. Lembre-se de criar a branch '${NEW_BRANCH}' e atualizar o pom.xml manualmente.${COLOR_RESET}"
+    [[ ${#PROJ_DIR[@]} -gt 0 ]] && echo ""
+    for ((I = 0; I < ${#PROJ_DIR[@]}; I++)); do
+        if [[ "${FEITOS}" != *" ${I} "* && "${PROJ_VER[$I]}" != "${LATEST_TAG}" ]]; then
+            echo -e "  - ${COLOR_YELLOW}Projeto '$(basename "${PROJ_DIR[$I]}")' não alterado (versão ${PROJ_VER[$I]}). Se precisar, crie a branch '${NEW_BRANCH}' e atualize o pom.xml manualmente.${COLOR_RESET}"
         fi
     done
+}
+
+# Fork já na última versão (ex.: merge com conflito concluído à mão): se algum projeto
+# consumidor ainda usa uma versão anterior, oferece prepará-los agora.
+oferecer_projetos_consumidores() {
+    local I PENDENTES=()
+    [[ -t 0 ]] || return 0
+    if git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+        echo -e "  - ${COLOR_YELLOW}Há um merge em andamento no fork. Termine-o (git commit) e rode o script de novo para preparar os projetos consumidores.${COLOR_RESET}"
+        return 0
+    fi
+
+    descobrir_projetos
+    for ((I = 0; I < ${#PROJ_DIR[@]}; I++)); do
+        # Versão anterior à do fork (ou não identificada)
+        if [[ "${PROJ_VER[$I]}" != "${LATEST_TAG}" && \
+              "$(printf '%s\n%s\n' "${PROJ_VER[$I]%-SNAPSHOT}" "${LATEST_TAG}" | sort -V | tail -n1)" == "${LATEST_TAG}" ]]; then
+            PENDENTES+=("$(basename "${PROJ_DIR[$I]}") (${PROJ_VER[$I]:-?})")
+        fi
+    done
+    [[ ${#PENDENTES[@]} -gt 0 ]] || return 0
+
+    NEW_BRANCH="nfe_$(echo "$LATEST_TAG" | tr -d '.')"
+    echo ""
+    echo -e "  - ${COLOR_YELLOW}${#PENDENTES[@]} projeto(s) consumidor(es) ainda usam uma versão anterior à ${LATEST_TAG}:${COLOR_RESET}"
+    for I in "${PENDENTES[@]}"; do echo "      ${I}"; done
+
+    # Mostra direto o menu numerado (0 ou Enter = nenhum)
+    selecionar_projetos agora
+    [[ ${#PROJETOS_SELECIONADOS[@]} -gt 0 ]] || return 0
+    update_consumer_projects
+    show_final_reminder
 }
 
 show_final_reminder() {
@@ -517,6 +826,9 @@ ask_to_update() {
     mostrar_relatorio_parcial
     read -r -p "  Deseja criar a branch '${NEW_BRANCH}' e atualizá-la para a versão ${LATEST_TAG} agora? (s/N) " RESPOSTA
     if [[ "$RESPOSTA" =~ ^[SsYy]$ ]]; then
+        # Escolhe já os projetos consumidores; eles só são alterados depois do merge do fork
+        selecionar_projetos
+
         echo ""
         echo -e "${COLOR_BLUE}Atualizando para a versão ${LATEST_TAG}...${COLOR_RESET}"
         git fetch --quiet ${UPSTREAM_REMOTE} --tags
@@ -529,15 +841,28 @@ ask_to_update() {
             git checkout -b "${NEW_BRANCH}"
         fi
 
+        # Merge sem commit: os padrões do fork entram no próprio commit do merge
         MERGE_OK=0
-        if git merge --no-edit --quiet "v${LATEST_TAG}" > /dev/null 2>&1; then
+        if git merge --no-commit --no-ff --quiet "v${LATEST_TAG}" > /dev/null 2>&1; then
             MERGE_OK=1
-        elif resolve_merge_conflicts; then
+        elif git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1 && resolve_merge_conflicts; then
+            # (sem MERGE_HEAD o merge nem começou, ex.: alterações locais pendentes)
             MERGE_OK=1
+        fi
+        if [[ "$MERGE_OK" -eq 1 ]]; then
+            aplicar_padroes_fork
+            if git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+                git commit --no-edit --quiet
+            elif ! git diff --cached --quiet; then
+                # Branch já estava com a versão nova: registra só os ajustes do fork
+                git commit --quiet -m "Aplica os padrões do fork à versão ${LATEST_TAG} (Java ${LOCAL_JAVA_VERSION}, sem testes)"
+            fi
         fi
 
         if [[ "$MERGE_OK" -eq 1 ]]; then
             echo -e "  - ${COLOR_GREEN}🎉 Branch '${NEW_BRANCH}' atualizada com sucesso para a versão ${LATEST_TAG}.${COLOR_RESET}"
+            echo "    Compile com 'mvn clean install': com --release ${LOCAL_JAVA_VERSION}, o compilador aponta código do"
+            echo "    upstream que use recursos do Java 9+ (ex.: List.of, readAllBytes), a adaptar à mão."
 
             # Push da nova branch (substitui o 'Sync Fork' da página do GitHub)
             echo ""
@@ -550,7 +875,7 @@ ask_to_update() {
                 echo -e "  - ${COLOR_YELLOW}Push adiado. Envie depois com: git push -u origin ${NEW_BRANCH}${COLOR_RESET}"
             fi
 
-            # Prepara os projetos consumidores (menu: branch + <nfe.version> no pom.xml)
+            # Prepara os projetos consumidores escolhidos (branch + versão no pom.xml)
             update_consumer_projects
             show_final_reminder
         else
@@ -559,6 +884,10 @@ ask_to_update() {
             git diff --name-only --diff-filter=U | sed 's/^/      - /'
             echo "    Resolva os conflitos manualmente e finalize com 'git commit',"
             echo "    ou desfaça a tentativa com 'git merge --abort'."
+            if [[ ${#PROJETOS_SELECIONADOS[@]} -gt 0 ]]; then
+                echo -e "  - ${COLOR_YELLOW}Os projetos selecionados NÃO foram alterados, pois o merge do fork não terminou.${COLOR_RESET}"
+                echo "    Rode o script de novo depois de resolver o merge para prepará-los."
+            fi
         fi
     else
         echo -e "  - ${COLOR_YELLOW}Atualização adiada. Você pode atualizar depois criando a branch:${COLOR_RESET}"
@@ -580,8 +909,8 @@ show_cronograma_nts() {
     # NT implementada sem o número na mensagem aparece como "não citada".
     # Requer curl e python3. Sem conexão, avisa e segue.
     echo -e "${COLOR_BLUE}Consultando o cronograma da Reforma Tributária e as Notas Técnicas da NF-e...${COLOR_RESET}"
-    if ! command -v curl > /dev/null 2>&1 || ! command -v python3 > /dev/null 2>&1; then
-        echo -e "  - ${COLOR_YELLOW}curl/python3 não encontrados — não foi possível montar o cronograma.${COLOR_RESET}"
+    if ! command -v curl > /dev/null 2>&1 || ! tem_python; then
+        echo -e "  - ${COLOR_YELLOW}curl/python 3.8+ não encontrados — não foi possível montar o cronograma.${COLOR_RESET}"
         echo ""
         return
     fi
@@ -596,7 +925,7 @@ show_cronograma_nts() {
     curl -sfL --max-time 15 -H "Accept: application/vnd.github+json" \
         -o "${TMP}/prs.json" "https://api.github.com/repos/${REPO_PATH}/pulls?state=open&per_page=100" || true
 
-    python3 - "${TMP}" "${CRONOGRAMA_URL}" "${CRONOGRAMA_FILTRO}" "${CRONOGRAMA_DIAS_ANTERIORES}" \
+    rodar_python - "${TMP}" "${CRONOGRAMA_URL}" "${CRONOGRAMA_FILTRO}" "${CRONOGRAMA_DIAS_ANTERIORES}" \
         "${NT_PORTAL_URL}" "${NT_MESES}" "${UPSTREAM_REMOTE}/${UPSTREAM_BRANCH}" "${RELATORIO_JSON:-}" <<'PYTHON' || \
         echo -e "  - ${COLOR_YELLOW}Não foi possível montar o cronograma (erro ao ler as páginas).${COLOR_RESET}"
 import datetime, html, json, os, re, subprocess, sys, urllib.parse
@@ -934,9 +1263,12 @@ check_java_config() {
     JAVA_VERSION=$(grep -E '<java.version>.*</java.version>' "$POM_FILE" | sed -E 's/.*<java.version>(.*)<\/java.version>.*/\1/')
     XMLSEC_VERSION=$(grep -A1 '<artifactId>xmlsec</artifactId>' "$POM_FILE" | grep '<version>' | sed -E 's/.*<version>(.*)<\/version>.*/\1/')
 
-    if [[ "$JAVA_VERSION" == "1.8" && "$XMLSEC_VERSION" == "3.0.6" ]]; then
+    if [[ "$JAVA_VERSION" == "1.8" ]] && grep -q '<release>${java.version}</release>' "$POM_FILE"; then
+        echo -e "  - ${COLOR_RED}pom.xml: java.version=1.8 com <release>: o javac não aceita '--release 1.8' e a compilação falha.${COLOR_RESET}"
+        echo "    Recomendação: troque para <java.version>8</java.version> no pom.xml."
+    elif [[ "$JAVA_VERSION" =~ ^(1\.)?8$ && "$XMLSEC_VERSION" == "3.0.6" ]]; then
         echo -e "  - ${COLOR_GREEN}pom.xml: java.version=${JAVA_VERSION}, xmlsec.version=${XMLSEC_VERSION} (OK - Compatível com Java 8 e configurações atuais).${COLOR_RESET}"
-    elif [[ "$JAVA_VERSION" == "1.8" && "$XMLSEC_VERSION" == "2.3.4" ]]; then
+    elif [[ "$JAVA_VERSION" =~ ^(1\.)?8$ && "$XMLSEC_VERSION" == "2.3.4" ]]; then
         echo -e "  - ${COLOR_YELLOW}pom.xml: java.version=${JAVA_VERSION}, xmlsec.version=${XMLSEC_VERSION} (OK - Compatível com Java 8, versão segura do xmlsec).${COLOR_RESET}"
     else
         echo -e "  - ${COLOR_RED}pom.xml: java.version=${JAVA_VERSION}, xmlsec.version=${XMLSEC_VERSION} (ATENÇÃO: As versões podem não ser compatíveis com Java 8).${COLOR_RESET}"

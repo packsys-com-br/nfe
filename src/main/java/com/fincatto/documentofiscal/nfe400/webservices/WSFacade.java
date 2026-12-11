@@ -513,16 +513,11 @@ public class WSFacade implements Closeable {
      * @throws Exception caso nao consiga gerar o xml ou problema de conexao com
      * o sefaz
      */
-
     public NFEnviaEventoRetorno corrigeNota(final String chaveDeAcesso, final String textoCorrecao, final int numeroSequencialEvento, final boolean proxy, final String host, final String porta) throws Exception {
-        return this.wsCartaCorrecao.corrigeNota(chaveDeAcesso, textoCorrecao, numeroSequencialEvento, proxy, host, porta);
-
-    public NFEnviaEventoRetorno corrigeNota(final String chaveDeAcesso, final String textoCorrecao, final int numeroSequencialEvento) throws Exception {
         if (this.wsCartaCorrecao == null) {
             this.wsCartaCorrecao = new WSCartaCorrecao(this.config, this.httpClient);
         }
-        return this.wsCartaCorrecao.corrigeNota(chaveDeAcesso, textoCorrecao, numeroSequencialEvento);
-
+        return this.wsCartaCorrecao.corrigeNota(chaveDeAcesso, textoCorrecao, numeroSequencialEvento, proxy, host, porta);
     }
 
     /**
@@ -565,29 +560,21 @@ public class WSFacade implements Closeable {
     }
 
     public NFProtocoloEventoCartaCorrecao corrigeNotaAssinadaProtocolo(final String chaveDeAcesso, final String textoCorrecao, final int numeroSequencialEvento, final boolean proxy, final String host, final String porta) throws Exception {
+        if (this.wsCartaCorrecao == null) {
+            this.wsCartaCorrecao = new WSCartaCorrecao(this.config, this.httpClient);
+        }
         return this.wsCartaCorrecao.corrigeNotaAssinadaProtocolo(getXmlAssinado(chaveDeAcesso, textoCorrecao, numeroSequencialEvento, proxy, host, porta));
     }
 
     public String getXmlAssinado(final String chaveDeAcesso, final String textoCorrecao, final int numeroSequencialEvento, final boolean proxy, final String host, final String porta) throws Exception {
+        if (this.wsCartaCorrecao == null) {
+            this.wsCartaCorrecao = new WSCartaCorrecao(this.config, this.httpClient);
+        }
         return this.wsCartaCorrecao.getXmlAssinado(chaveDeAcesso, textoCorrecao, numeroSequencialEvento, proxy, host, porta);
-    public NFProtocoloEventoCartaCorrecao corrigeNotaAssinadaProtocolo(final String chaveDeAcesso, final String textoCorrecao, final int numeroSequencialEvento) throws Exception {
-        if (this.wsCartaCorrecao == null) {
-            this.wsCartaCorrecao = new WSCartaCorrecao(this.config, this.httpClient);
-        }
-        return this.wsCartaCorrecao.corrigeNotaAssinadaProtocolo(getXmlAssinado(chaveDeAcesso, textoCorrecao, numeroSequencialEvento));
     }
-
-    public String getXmlAssinado(final String chaveDeAcesso, final String textoCorrecao, final int numeroSequencialEvento) throws Exception {
-        if (this.wsCartaCorrecao == null) {
-            this.wsCartaCorrecao = new WSCartaCorrecao(this.config, this.httpClient);
-        }
-        return this.wsCartaCorrecao.getXmlAssinado(chaveDeAcesso, textoCorrecao, numeroSequencialEvento);
-
-    }
-
 
     /**
-     * Faz o cancelamento da nota.
+     * Faz o cancelamento da nota. com sequencial fixo 1
      *
      * @param chave chave de acesso da nota
      * @param numeroProtocolo numero do protocolo da nota
@@ -596,16 +583,11 @@ public class WSFacade implements Closeable {
      * @throws Exception caso nao consiga gerar o xml ou problema de conexao com
      * o sefaz
      */
-
     public NFCancelamentoRetornoDados cancelaNota(final String chave, final String numeroProtocolo, final String motivo, final boolean proxy, final String host, final String porta) throws Exception {
-        return this.wsCancelamento.cancelaNota(chave, numeroProtocolo, motivo, proxy, host, porta, 1);
-
-    public NFCancelamentoRetornoDados cancelaNota(final String chave, final String numeroProtocolo, final String motivo) throws Exception {
         if (this.wsCancelamento == null) {
             this.wsCancelamento = new WSCancelamento(this.config, this.httpClient);
         }
-        return this.wsCancelamento.cancelaNota(chave, numeroProtocolo, motivo, 1);
-
+        return this.wsCancelamento.cancelaNota(chave, numeroProtocolo, motivo, proxy, host, porta, 1);
     }
 
     /**
@@ -619,16 +601,11 @@ public class WSFacade implements Closeable {
      * @throws Exception caso nao consiga gerar o xml ou problema de conexao com
      * o sefaz
      */
-
-    public NFCancelamentoRetornoDados cancelaNota(final String chave, final String numeroProtocolo, final String motivo, final boolean proxy, final String host, final String porta,final int numeroSequencial) throws Exception {
-        return this.wsCancelamento.cancelaNota(chave, numeroProtocolo, motivo, proxy, host, porta, numeroSequencial);
-
-    public NFCancelamentoRetornoDados cancelaNota(final String chave, final String numeroProtocolo, final String motivo, final int numeroSequencial) throws Exception {
+    public NFCancelamentoRetornoDados cancelaNota(final String chave, final String numeroProtocolo, final String motivo, final boolean proxy, final String host, final String porta, final int numeroSequencial) throws Exception {
         if (this.wsCancelamento == null) {
             this.wsCancelamento = new WSCancelamento(this.config, this.httpClient);
         }
-        return this.wsCancelamento.cancelaNota(chave, numeroProtocolo, motivo, numeroSequencial);
-
+        return this.wsCancelamento.cancelaNota(chave, numeroProtocolo, motivo, proxy, host, porta, numeroSequencial);
     }
 
     /**

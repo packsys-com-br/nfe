@@ -1,5 +1,7 @@
 package com.fincatto.documentofiscal.cte;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public enum CTTipoEmissao {
@@ -10,12 +12,12 @@ public enum CTTipoEmissao {
      * Em desativação pela NT 2026.004 v1.00, mas ainda aceito pelo schema do CT-e 4.00 (CT-e e CT-e Simplificado).
      * Continua válido no leiaute do CT-e 3.00.
      */
-    @Deprecated(since = "NT 2026.004 v1.00") CONTINGENCIA_EPEC("4", "EPEC pela SVC"),
+    @Deprecated /* Java 8: since = "NT 2026.004 v1.00" */ CONTINGENCIA_EPEC("4", "EPEC pela SVC"),
     /**
      * Removido do CT-e 4.00 pela NT 2026.004 v1.00 (substituído pela contingência offline, código 2).
      * Continua válido no leiaute do CT-e 3.00.
      */
-    @Deprecated(since = "NT 2026.004 v1.00") CONTINGENCIA_FSDA("5", "Contingência FSDA"),
+    @Deprecated /* Java 8: since = "NT 2026.004 v1.00" */ CONTINGENCIA_FSDA("5", "Contingência FSDA"),
     CONTINGENCIA_SVCRS("7", "Contingência SVCRS"),
     CONTINGENCIA_SVCSP("8", "Contingência SVCSP");
 
@@ -50,6 +52,6 @@ public enum CTTipoEmissao {
     }
 
     public static List<CTTipoEmissao> tiposPermitemSign() {
-        return List.of(CONTINGENCIA_EPEC, CONTINGENCIA_OFFLINE);
+        return Collections.unmodifiableList(Arrays.asList(CONTINGENCIA_EPEC, CONTINGENCIA_OFFLINE));
     }
 }
