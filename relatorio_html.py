@@ -5,6 +5,8 @@ Chamado pelo próprio script ao final da execução (finish_relatorio), com:
   --modo         sincronizacao | cronograma
   --log          tudo o que apareceu no terminal (com as cores ANSI)
   --json         dados estruturados do cronograma/NTs (só no modo cronograma)
+  --diferencas   diferenças entre versões (diferencas_versoes.py), nos dois modos
+  --java         versões do Java da máquina e dos servidores (java_servidores.py), nos dois modos
   --saida        arquivo HTML a gerar
   --codigo-saida código de saída do script (diferente de 0 = terminou com erro)
 
@@ -232,10 +234,18 @@ def html_conteudo(linhas):
     return "\n".join(out)
 
 
-def html_secoes_log(linhas, id_base):
+def html_secoes_log(linhas, id_base, substituir=None):
+    """substituir: {título da seção: HTML pronto}, que entra no lugar da seção vinda do log."""
     out = []
     atual = None
+    substituir = substituir or {}
     for i, (nivel, titulo, conteudo) in enumerate(secoes_do_log(linhas)):
+        if nivel == 2 and titulo in substituir:
+            if atual is not None:
+                out.append("</section>")
+                atual = None
+            out.append(substituir.pop(titulo))
+            continue
         corpo = html_conteudo(conteudo) or '<p class="vazio">(sem informações)</p>'
         if nivel == 2:
             if atual is not None:
@@ -499,6 +509,212 @@ Reforma Tributária, da mais antiga para a mais recente. Fontes:
       Pull Requests abertos; confira o PDF e o código.</li>
   <li>Prazos ("faltam N dias") calculados em {hoje.strftime("%d/%m/%Y")}, data em que este relatório foi gerado.</li>
 </ul>
+</section>'''
+
+
+# ------------------------------------------------- diferenças entre versões (os dois modos)
+def ler_diferencas(caminho):
+    """Comparações gravadas pelo diferencas_versoes.py (lista vazia se não houver)."""
+    if not caminho or not os.path.exists(caminho):
+        return []
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def lk_pr(n):
+    return f'<a href="{GITHUB_REPO}/pull/{esc(n)}" target="_blank" rel="noopener">#{esc(n)}</a>'
+
+
+def lk_commit(h):
+    return f'<a class="hash" href="{GITHUB_REPO}/commit/{esc(h)}" target="_blank" rel="noopener">{esc(h)}</a>'
+
+
+def tabela(cabecalho, linhas, classe=""):
+    if not linhas:
+        return '<p class="vazio">Nenhuma alteração.</p>'
+    return (f'<table class="tabela ordenavel {classe}"><thead><tr>{cabecalho}</tr></thead>'
+            f'<tbody>{"".join(linhas)}</tbody></table>')
+
+
+def recolhe(qtd, conteudo, rotulo, limite=15):
+    """Tabelas longas ficam recolhidas (abrem no clique; no PDF saem abertas)."""
+    if qtd <= limite:
+        return conteudo
+    return f'<details><summary>{esc(rotulo)} ({qtd})</summary>{conteudo}</details>'
+
+
+def html_diferencas(c, id_secao):
+    de, para = c["de"]["tag"].lstrip("v"), c["para"]["tag"].lstrip("v")
+    r, api = c["resumo"], c["api"]
+    nts = c["nts"]
+    schemas_mud = [s for s in c["schemas"] if s["tipo"] != "igual"]
+    quebras = len(api["classes_removidas"]) + len(api["classes_movidas"]) + len(api["metodos"])
+    qtd_nt = {t: sum(1 for n in nts if n["tipo"] == t) for t in ("atualizada", "nova", "ajuste")}
+    publicadas = c["versoes_publicadas"]
+    cards = [
+        (f"{de} → {para}", f'{len(publicadas)} versão(ões)', "info",
+         f'{publicadas[0]} a {publicadas[-1]}' if len(publicadas) > 1 else (publicadas[0] if publicadas else "")),
+        ("Commits / Pull Requests", f'{r["commits"]} / {r["prs"]}', "info", f'{r["autores"]} autor(es)'),
+        ("Notas Técnicas", str(len(nts)), "aviso" if qtd_nt["atualizada"] or qtd_nt["nova"] else "ok",
+         f'{qtd_nt["atualizada"]} atualizada(s), {qtd_nt["nova"]} nova(s), {qtd_nt["ajuste"]} com ajustes'),
+        ("Schemas (XSD) em uso", str(len(schemas_mud)), "aviso" if schemas_mud else "ok", "pacotes alterados"),
+        ("Dependências", str(len(c["dependencias"])), "aviso" if c["dependencias"] else "ok", "alterações no pom.xml"),
+        ("Possíveis quebras", str(quebras), "erro" if quebras else "ok", "classes e métodos públicos"),
+    ]
+
+    pill = {"atualizada": "p-aviso", "nova": "p-ok", "ajuste": "", "substituido": "p-aviso", "novo": "p-ok",
+            "removido": "p-erro", "igual": "", "removida": "p-erro", "adicionada": "p-ok", "alterada": "p-aviso"}
+
+    def situacao(texto, tipo):
+        return f'<span class="pill {pill.get(tipo, "")}">{esc(texto)}</span>'
+
+    linhas_nt = [
+        "<tr>" + td(esc(n["doc"]), n["doc"], "nw") + td(f'<strong>NT {esc(n["numero"])}</strong>', n["numero"], "nw")
+        + td(esc(n["antes"] or "—"), n["antes"], "nw") + td(esc(n["depois"] or "—"), n["depois"], "nw")
+        + td(situacao(n["situacao"], n["tipo"]), n["tipo"])
+        + td(", ".join(lk_pr(p) for p in n["prs"]) or " ".join(lk_commit(h) for h in n["commits"][:3])) + "</tr>"
+        for n in nts]
+    linhas_schema = [
+        "<tr>" + td(esc(s["familia"]), s["familia"]) + td(f'<code>{esc(s["antes"] or "—")}</code>', s["antes"])
+        + td(f'<code>{esc(s["depois"] or "—")}</code>', s["depois"]) + td(situacao(s["situacao"].split(":")[0], s["tipo"]), s["tipo"])
+        + td(linkify(s["origem"]) if s["origem"] else '<span class="sub-texto">—</span>') + "</tr>"
+        for s in c["schemas"]]
+    linhas_dep = [
+        "<tr>" + td(f'<code>{esc(d["artefato"])}</code>', d["artefato"]) + td(esc(d["antes"] or "—"), d["antes"], "nw")
+        + td(esc(d["depois"] or "—"), d["depois"], "nw") + td(esc(d["escopo"]), d["escopo"], "nw")
+        + td(situacao(d["situacao"], d["tipo"]), d["tipo"]) + "</tr>"
+        for d in c["dependencias"]]
+    linhas_api = (
+        ["<tr>" + td(f'<code>{esc(x)}</code>', x) + td('<span class="pill p-erro">Classe removida</span>', "1")
+         + td('<span class="sub-texto">—</span>') + "</tr>" for x in api["classes_removidas"]]
+        + ["<tr>" + td(f'<code>{esc(x["antes"])}</code>', x["antes"]) + td('<span class="pill p-aviso">Classe movida</span>', "2")
+           + td(f'<code>{esc(x["depois"])}</code>') + "</tr>" for x in api["classes_movidas"]]
+        + ["<tr>" + td(f'<code>{esc(m["classe"].rsplit(".", 1)[-1])}.{esc(m["antes"])}</code>'
+                       f'<div class="sub-texto">{esc(m["classe"])}</div>', m["classe"])
+           + td(f'<span class="pill {"p-aviso" if m["agora"] else "p-erro"}">Método {esc(m["situacao"].lower())}</span>',
+                "3" if m["agora"] else "4")
+           + td("<br>".join(f'<code>{esc(a)}</code>' for a in m["agora"]) or '<span class="sub-texto">—</span>') + "</tr>"
+           for m in api["metodos"]])
+    linhas_commit = [
+        "<tr>" + td(lk_commit(x["hash"]), x["hash"], "nw") + td(lk_pr(x["pr"]) if x["pr"] else "", x["pr"], "nw")
+        + td(esc(x["autor"]), x["autor"], "nw") + td(esc(data_br(x["data"])), x["data"], "nw")
+        + td(esc(", ".join(x["areas"])), ", ".join(x["areas"])) + td(linkify(x["assunto"]), x["assunto"]) + "</tr>"
+        for x in sorted(c["commits"], key=lambda x: x["data"])]
+
+    java = c["java"]
+    aviso_java = (f'<div class="status s-aviso">O <code>java.version</code> do upstream mudou de '
+                  f'{esc(java["antes"])} para {esc(java["depois"])}. O fork reaplica a versão do Java '
+                  f'configurada no script (LOCAL_JAVA_VERSION) a cada atualização.</div>'
+                  if java["antes"] != java["depois"] else "")
+    aviso_transitivas = ('<div class="status s-aviso">Dependência removida deixa de trazer também as bibliotecas '
+                         'que vinham junto com ela (transitivas). Se um projeto consumidor usa alguma delas '
+                         'diretamente, declare-a no pom.xml dele, como aconteceu com o commons-io e o JTA, que vinham '
+                         'com o Axis2.</div>'
+                         if any(d["tipo"] == "removida" and d["escopo"] != "test" for d in c["dependencias"]) else "")
+    novas_pastas = (f'<p class="sub-texto">Pacotes de schemas adicionados ao projeto no intervalo: '
+                    f'{esc(", ".join(c["schemas_pastas_novas"]))}.</p>' if c.get("schemas_pastas_novas") else "")
+    axis2 = (f' {api["classes_geradas_axis2"]} das classes removidas são stubs gerados pelo Axis2 '
+             f'(<code>*Stub</code>, <code>*CallbackHandler</code>), raramente usados direto pelos projetos.'
+             if api.get("classes_geradas_axis2") else "")
+    areas = " · ".join(f'{esc(a["area"])} <strong>{a["commits"]}</strong>' for a in c["areas"])
+
+    return f'''{secao_abre(id_secao, c["titulo"])}
+<p class="nota">O que mudou na biblioteca oficial entre a versão <strong>{esc(de)}</strong>
+({esc(data_br(c["de"]["data"]))}) e a <strong>{esc(para)}</strong> ({esc(data_br(c["para"]["data"]))}):
+{esc(c["rotulo"])}. Compara as tags do upstream; os ajustes do fork (Java 8, xmlsec, métodos com proxy) são
+reaplicados pelo script e não entram aqui.</p>
+{html_cards(cards)}
+<p class="sub-texto">Commits por área: {areas or "—"}{(" · src/main: " + esc(r["arquivos_src_main"])) if r["arquivos_src_main"] else ""}</p>
+<div class="sub"><h3>Notas Técnicas</h3>
+<p class="nota">NTs citadas nas mensagens dos commits do intervalo. <strong>Atualizada</strong>: a versão citada
+antes ({esc(de)}) foi substituída por uma mais nova; <strong>nova</strong>: ainda não era citada na {esc(de)};
+<strong>ajustes</strong>: correções sem versão nova citada. NF-e, CT-e e MDF-e usam a mesma numeração de NT:
+<strong>Não identificado</strong> quer dizer que a mensagem não diz o documento e o commit altera mais de um.
+Uma NT implementada sem o número na mensagem não aparece.</p>
+{tabela(th("Documento") + th("NT") + th(f"Citada até a {de}") + th(f"Citada na {para}") + th("Situação") + th("PRs"), linhas_nt)}
+</div>
+<div class="sub"><h3>Pacotes de schemas (XSD) usados na validação</h3>
+<p class="nota">Pastas de <code>schemas/</code> usadas pelo <code>DFXMLValidador</code>. Pacote substituído = os XMLs
+passam a ser validados pelo leiaute da NT nova.</p>
+{tabela(th("Documento") + th(f"Na {de}") + th(f"Na {para}") + th("Situação") + th("Commit que trouxe o pacote"), linhas_schema)}
+{novas_pastas}
+</div>
+<div class="sub"><h3>Dependências (pom.xml)</h3>
+{aviso_java}{aviso_transitivas}
+{tabela(th("Artefato") + th(f"Na {de}") + th(f"Na {para}") + th("Escopo") + th("Situação"), linhas_dep)}
+</div>
+<div class="sub"><h3>Possíveis quebras de compatibilidade nos projetos consumidores</h3>
+<p class="nota">Classes públicas removidas ou movidas e métodos/construtores públicos removidos ou com assinatura
+alterada ({api["classes_novas"]} classe(s) nova(s) no intervalo).{axis2} Levantamento automático pelo código-fonte:
+confirme compilando os projetos consumidores.</p>
+{recolhe(len(linhas_api), tabela(th("Classe / método") + th("Situação") + th(f"Como ficou na {para}"), linhas_api), "Mostrar a lista")}
+</div>
+<div class="sub"><h3>Commits do intervalo</h3>
+{recolhe(len(linhas_commit), tabela(th("Commit") + th("PR", "numero") + th("Autor") + th("Data", "data", "asc") + th("Áreas") + th("Mensagem"), linhas_commit, "lista"), "Mostrar os commits")}
+</div>
+</section>'''
+
+
+def html_java(d, id_secao="java"):
+    """Versões do Java (java_servidores.py): biblioteca, esta máquina, últimas publicadas e servidores."""
+    cor_pill = {"ok": "p-ok", "aviso": "p-aviso", "erro": "p-erro", "info": ""}
+    usos = [u for s in d["servidores"] for u in s.get("em_uso", [])]
+    atualizar = sum(1 for u in usos if any(x["cor"] == "erro" for x in u.get("situacoes", [])))
+    desatualizados = sum(1 for u in usos if any(x["cor"] == "aviso" for x in u.get("situacoes", [])))
+    up = d["upstream_atual"] or "?"
+    mudou = d["upstream_anterior"] and d["upstream_anterior"] != d["upstream_atual"]
+    cards = [
+        ("Java exigido pela biblioteca", f'{d["java_fork"]}+', "info",
+         f'fork; upstream {d["tag"].lstrip("v")}: java.version {up}' + (f' (era {d["upstream_anterior"]})' if mudou else "")),
+        ("Java desta máquina", d["padrao"] or "?", "info", "java -version"),
+        ("Precisam atualizar", str(atualizar), "erro" if atualizar else "ok", "abaixo do mínimo da biblioteca"),
+        ("Com atualização disponível", str(desatualizados), "aviso" if desatualizados else "ok",
+         "serviços com Java desatualizado"),
+    ]
+    locais = "".join(
+        "<tr>" + td(f'<strong>{esc(l["versao"])}</strong>' + (' <span class="pill p-ok">padrão</span>' if l["padrao"] else ""),
+                    ".".join(f"{n:04d}" for n in l["tupla"]))
+        + td(esc(l["fornecedor"])) + td(f'<code>{esc(l["caminho"])}</code>')
+        + td(esc(d["ultimas"].get(str(l["major"]), {}).get("versao", "—"))) + "</tr>" for l in d["locais"])
+    ultimas = " · ".join(f'Java {esc(k)}: <strong>{esc(v["versao"])}</strong> ({esc(data_br(v["data"]))})'
+                         for k, v in d["ultimas"].items()) or "não consultadas (sem conexão?)"
+    blocos = []
+    for s in d["servidores"]:
+        if not s["acessivel"]:
+            blocos.append(f'<div class="sub"><h3>Servidor {esc(s["nome"])}</h3><div class="status s-aviso">'
+                          f'Pasta <code>{esc(s["raiz"])}</code> não acessível (servidor não montado?).</div></div>')
+            continue
+        linhas = []
+        for u in s["em_uso"]:
+            sit = "".join(f'<span class="pill {cor_pill.get(x["cor"], "")}">{esc(x["texto"])}</span> '
+                          for x in u["situacoes"])
+            apps = "".join(f'<div><code>{esc(a["app"])}</code> <span class="sub-texto">{esc(", ".join(a["jars"]))}</span></div>'
+                           for a in u["apps"])
+            if len(u["apps"]) > 4:
+                apps = f'<details><summary>{len(u["apps"])} aplicações</summary>{apps}</details>'
+            linhas.append("<tr>" + td(f'<strong>{esc(u["servico"])}</strong>')
+                          + td(f'<strong>{esc(u["versao"] or "?")}</strong><div class="sub-texto"><code>{esc(u["java_home"])}</code></div>'
+                               f'<div class="sub-texto">{esc(u["fonte"])}</div>')
+                          + td(f'<div class="pills">{sit}</div>') + td(apps or '<span class="sub-texto">—</span>') + "</tr>")
+        instalados = ", ".join(f'{i["versao"]}' for i in s["instalados"]) or "nenhum encontrado"
+        blocos.append(f'''<div class="sub"><h3>Servidor {esc(s["nome"])}</h3>
+<p class="sub-texto">Instalados: {esc(instalados)}</p>
+{tabela(th("Serviço") + th("Java em uso") + th("Situação") + th("Aplicações com a biblioteca (nfe / NfeCore)"), linhas)}
+</div>''')
+    return f'''{secao_abre(id_secao, d["titulo"])}
+<p class="nota">O fork compila para Java {d["java_fork"]} (LOCAL_JAVA_VERSION): todo servidor que roda a biblioteca
+precisa de Java {d["java_fork"]} ou mais novo. O Java em uso vem do último log de inicialização de cada Tomcat e do
+AS_JAVA do asenv.bat de cada GlassFish; a comparação é com o Java desta máquina e com a última versão publicada do
+Amazon Corretto da mesma versão principal.</p>
+{html_cards(cards)}
+<div class="sub"><h3>Esta máquina</h3>
+<p class="sub-texto">Últimas versões do Amazon Corretto: {ultimas}</p>
+{tabela(th("Versão") + th("Fornecedor") + th("Caminho") + th("Última do Corretto"), [locais] if locais else [])}
+</div>
+{"".join(blocos)}
 </section>'''
 
 
@@ -789,6 +1005,8 @@ def main():
     ap.add_argument("--modo", default="sincronizacao")
     ap.add_argument("--log", required=True)
     ap.add_argument("--json", default="")
+    ap.add_argument("--diferencas", default="", help="JSON do diferencas_versoes.py (os dois modos)")
+    ap.add_argument("--java", default="", help="JSON do java_servidores.py (os dois modos)")
     ap.add_argument("--saida", required=True)
     ap.add_argument("--codigo-saida", type=int, default=0)
     ap.add_argument("--em-andamento", action="store_true",
@@ -806,20 +1024,32 @@ def main():
         except (OSError, ValueError):
             dados = None
 
+    # Diferenças entre versões: no lugar da seção do log de mesmo título (ou no fim, se não houver)
+    comparacoes = ler_diferencas(a.diferencas)
+    substituir = {c["titulo"]: html_diferencas(c, f"diferencas-{i}") for i, c in enumerate(comparacoes)}
+    if a.java and os.path.exists(a.java):
+        try:
+            with open(a.java, encoding="utf-8") as f:
+                dados_java = json.load(f)
+            substituir[dados_java["titulo"]] = html_java(dados_java)
+        except (OSError, ValueError, KeyError):
+            pass
+
     agora = datetime.datetime.now()
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
     if a.modo == "cronograma":
         titulo = "Cronograma da Reforma Tributária e Notas Técnicas"
         if dados:
-            conteudo = html_cronograma(dados)
+            conteudo = html_cronograma(dados) + "\n".join(substituir.values())
         else:
             conteudo = ('<div class="status s-aviso">Os dados estruturados do cronograma não foram gerados; '
                         'abaixo, a saída do terminal organizada por seção.</div>'
-                        + html_secoes_log(linhas, "secao"))
+                        + html_secoes_log(linhas, "secao", substituir) + "\n".join(substituir.values()))
         botao_filtro = '<button class="btn btn-claro" id="pdf-filtro" title="Exporta só o que está visível com os filtros atuais">⬇ PDF do filtro atual</button>' if dados else ""
     else:
         titulo = "Sincronização do fork Fincatto NF-e"
-        conteudo = html_cards(resumo_sincronizacao(linhas)) + html_secoes_log(linhas, "secao")
+        conteudo = (html_cards(resumo_sincronizacao(linhas)) + html_secoes_log(linhas, "secao", substituir)
+                    + "\n".join(substituir.values()))
         botao_filtro = ""
 
     erro = ""

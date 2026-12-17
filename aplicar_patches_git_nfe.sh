@@ -70,7 +70,22 @@
 #    Request aberto, e o cronograma da Reforma Tributária (próximas datas da
 #    página da Receita Federal, todos os documentos).
 #
-# 5. Gera um relatório HTML com tudo o que foi exibido e abre no navegador, com
+# 5. Nos dois modos (com ou sem --cronograma), compara a versão da branch atual com a da
+#    branch anterior (penúltima nfe_XXXX, ex.: nfe_5040 -> nfe_5115) e, se a Fincatto já
+#    publicou versão mais nova, a da branch atual com essa última versão (ver
+#    diferencas_versoes.py): commits/PRs por área, Notas Técnicas novas ou atualizadas
+#    (versão anterior substituída), pacotes de schemas (XSD) substituídos, dependências
+#    alteradas e possíveis quebras de compatibilidade (classes e métodos públicos
+#    removidos ou alterados). No relatório HTML vira uma seção própria, com tabelas.
+#
+#    Também nos dois modos: versões do Java (ver java_servidores.py). Diz se o upstream
+#    mudou o java.version e, para cada servidor em SERVIDORES_JAVA_DIRS (disco C: montado),
+#    os Java instalados, o Java usado de fato por cada Tomcat e GlassFish e as aplicações
+#    com a biblioteca em cada um, avisando quando precisa atualizar: abaixo do mínimo da
+#    biblioteca (LOCAL_JAVA_VERSION), mais antigo que o desta máquina ou com versão mais
+#    nova publicada do Amazon Corretto.
+#
+# 6. Gera um relatório HTML com tudo o que foi exibido e abre no navegador, com
 #    botões para exportar em PDF (ver relatorio_html.py). Abre já antes da primeira
 #    pergunta (ex.: "Deseja criar a branch...?") com o que foi levantado até ali, e a
 #    aba se atualiza sozinha a cada pergunta e no fim da execução.
@@ -117,6 +132,17 @@ NT_MESES=12                                  # Notas Técnicas publicadas nos ú
 # Relatório HTML da execução (ver start_relatorio/mostrar_relatorio_parcial/finish_relatorio)
 RELATORIO_DIR="${SCRIPT_DIR}/relatorios"
 RELATORIO_GERADOR="${SCRIPT_DIR}/relatorio_html.py"
+DIFERENCAS_GERADOR="${SCRIPT_DIR}/diferencas_versoes.py"   # diferenças entre versões (show_diferencas_versoes)
+
+# Servidores cujo Java é verificado (show_java_servidores): raiz do disco C: de cada um, montada
+# como pasta de rede. macOS: /Volumes/IP (Finder > Ir > Conectar ao servidor: smb://IP/c$);
+# Windows/Git Bash: //IP/c$. Servidor não montado só gera aviso. Vazia = não verifica.
+SERVIDORES_JAVA_DIRS=(
+    "/Volumes/186.250.136.210"
+    "/Volumes/186.250.136.212"
+    "/Volumes/186.250.136.213"
+)
+JAVA_GERADOR="${SCRIPT_DIR}/java_servidores.py"
 RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador
 
 # Preenchido durante a execução com os projetos efetivamente preparados
@@ -180,6 +206,8 @@ start_relatorio() {
     RELATORIO_TMP=$(mktemp -d)
     RELATORIO_LOG="${RELATORIO_TMP}/saida.log"
     RELATORIO_JSON="${RELATORIO_TMP}/cronograma.json"
+    RELATORIO_DIFERENCAS="${RELATORIO_TMP}/diferencas.json"
+    RELATORIO_JAVA="${RELATORIO_TMP}/java.json"
     mkdir -p "${RELATORIO_DIR}"
     # Mesmo arquivo do início ao fim: a aba aberta antes das perguntas se atualiza sozinha
     RELATORIO_ARQUIVO="${RELATORIO_DIR}/relatorio_${MODO}_$(date +%Y%m%d_%H%M%S).html"
@@ -211,7 +239,7 @@ gerar_relatorio() {
     local OPCOES=()
     [[ "${FASE}" == "andamento" ]] && OPCOES+=(--em-andamento)
     rodar_python "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
-        --json "${RELATORIO_JSON}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
+        --json "${RELATORIO_JSON}" --diferencas "${RELATORIO_DIFERENCAS}" --java "${RELATORIO_JAVA}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
         --estado-js "$(basename "${RELATORIO_ESTADO}")" --estado-id "${ID}" ${OPCOES[@]+"${OPCOES[@]}"} || return 1
     # Só depois do HTML pronto: a página aberta vê o estado novo e recarrega
     echo "window.__relatorioEstado = \"${ID}\";" > "${RELATORIO_ESTADO}"
@@ -895,6 +923,68 @@ ask_to_update() {
     fi
 }
 
+# Maior de duas versões ("v5.0.40", "v5.1.15"), pela ordem de versão (sort -V)
+maior_versao() { printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1; }
+
+show_diferencas_versoes() {
+    # Compara (ver diferencas_versoes.py):
+    #  1. a versão da branch anterior com a da branch atual. Versão de uma branch = última
+    #     tag vX.Y.Z contida nela; branch anterior = a branch nfe_XXXX (local ou do fork no
+    #     GitHub) com a maior versão abaixo da atual. Sem branch anterior: a tag anterior;
+    #  2. se a Fincatto já publicou versão mais nova: a versão da branch atual com a última.
+    # Usa as tags baixadas no fetch inicial; sem python, só avisa.
+    if ! tem_python || [[ ! -f "${DIFERENCAS_GERADOR}" ]]; then
+        echo -e "  - ${COLOR_YELLOW}python 3.8+ ou diferencas_versoes.py não encontrado: sem a comparação entre versões.${COLOR_RESET}"
+        return 0
+    fi
+    local BRANCH ATUAL ANTERIOR="" BRANCH_ANT="" ULTIMA B T PARES=()
+    BRANCH=$(git rev-parse --abbrev-ref HEAD)
+    ATUAL=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2> /dev/null) || ATUAL=""
+    if [[ -z "${ATUAL}" ]]; then
+        echo -e "  - ${COLOR_YELLOW}Não foi possível identificar a versão da branch '${BRANCH}' (nenhuma tag vX.Y.Z nela).${COLOR_RESET}"
+        return 0
+    fi
+    while read -r B; do
+        T=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${B}" 2> /dev/null) || continue
+        [[ "${T}" != "${ATUAL}" && "$(maior_versao "${T}" "${ATUAL}")" == "${ATUAL}" ]] || continue
+        if [[ -z "${ANTERIOR}" || ( "${T}" != "${ANTERIOR}" && "$(maior_versao "${T}" "${ANTERIOR}")" == "${T}" ) ]]; then
+            ANTERIOR="${T}"
+            BRANCH_ANT="${B#origin/}"
+        fi
+    done < <(git for-each-ref --format='%(refname:short)' 'refs/heads/nfe_*' 'refs/remotes/origin/nfe_*')
+    if [[ -n "${ANTERIOR}" ]]; then
+        PARES+=(--par "${ANTERIOR}" "${ATUAL}" "branch anterior ${BRANCH_ANT} → branch atual ${BRANCH}")
+    else
+        ANTERIOR=$(git tag -l 'v[0-9]*' --sort=-v:refname | awk -v a="${ATUAL}" 'f { print; exit } $0 == a { f = 1 }')
+        [[ -n "${ANTERIOR}" ]] && PARES+=(--par "${ANTERIOR}" "${ATUAL}" "versão publicada anterior → branch atual ${BRANCH}")
+    fi
+    ULTIMA=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n1)
+    if [[ -n "${ULTIMA}" && "${ULTIMA}" != "${ATUAL}" && "$(maior_versao "${ULTIMA}" "${ATUAL}")" == "${ULTIMA}" ]]; then
+        PARES+=(--par "${ATUAL}" "${ULTIMA}" "branch atual ${BRANCH} → última versão publicada pela Fincatto, ainda não aplicada")
+    fi
+    VERSAO_ATUAL="${ATUAL}"
+    VERSAO_ANTERIOR="${ANTERIOR}"
+    [[ ${#PARES[@]} -gt 0 ]] || return 0
+    rodar_python "${DIFERENCAS_GERADOR}" --json "${RELATORIO_DIFERENCAS:-}" "${PARES[@]}" || \
+        echo -e "  - ${COLOR_YELLOW}Não foi possível comparar as versões.${COLOR_RESET}"
+    echo ""
+}
+
+show_java_servidores() {
+    # Versões do Java: o que a biblioteca exige, esta máquina, últimas publicadas do Corretto e o
+    # Java em uso em cada servidor de SERVIDORES_JAVA_DIRS (só leitura). Ver java_servidores.py.
+    tem_python && [[ -f "${JAVA_GERADOR}" ]] || return 0
+    local OPCOES=(--java-fork "${LOCAL_JAVA_VERSION%%.*}") S
+    [[ "${LOCAL_JAVA_VERSION}" == 1.* ]] && OPCOES=(--java-fork "${LOCAL_JAVA_VERSION#1.}")
+    [[ -n "${VERSAO_ATUAL:-}" ]] && OPCOES+=(--tag "${VERSAO_ATUAL}")
+    [[ -n "${VERSAO_ANTERIOR:-}" ]] && OPCOES+=(--tag-anterior "${VERSAO_ANTERIOR}")
+    for S in ${SERVIDORES_JAVA_DIRS[@]+"${SERVIDORES_JAVA_DIRS[@]}"}; do OPCOES+=(--servidor "${S}"); done
+    [[ ${#SERVIDORES_JAVA_DIRS[@]} -gt 0 ]] && echo "Lendo as versões do Java nos servidores (pastas de rede; pode levar alguns segundos)..."
+    rodar_python "${JAVA_GERADOR}" --json "${RELATORIO_JAVA:-}" "${OPCOES[@]}" || \
+        echo -e "  - ${COLOR_YELLOW}Não foi possível verificar as versões do Java.${COLOR_RESET}"
+    echo ""
+}
+
 show_cronograma_nts() {
     # Junta, em um só lugar, o que as páginas oficiais mostram separado. A saída vai do
     # mais antigo (em cima) para o mais recente (embaixo):
@@ -1309,6 +1399,10 @@ git fetch origin
 git fetch --tags ${UPSTREAM_REMOTE}
 echo "Busca concluída."
 echo ""
+
+# --- Diferenças entre a versão anterior e a atual, e versões do Java (nos dois modos) ---
+show_diferencas_versoes
+show_java_servidores
 
 # --- Cronograma da Reforma Tributária e Notas Técnicas ---
 # Só com --cronograma; a execução normal (sem argumentos) não faz esse levantamento
