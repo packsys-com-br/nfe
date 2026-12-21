@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Versões do Java: biblioteca, esta máquina, últimas publicadas e servidores.
 
-Chamado pelo aplicar_patches_git_nfe.sh (show_java_servidores), na raiz do fork, com:
+Compartilhado pelo aplicar_patches_git_nfe.sh e pelo aplicar_patches_git_nfse.sh (show_java_servidores),
+chamado na raiz do fork, com:
+  --artefato A         artifactId da biblioteca (nfe, nfse)
+  --jar-regex R        nome dos jars da biblioteca nas aplicações (padrão: A-<versão>.jar)
   --java-fork N        Java para o qual o fork compila (LOCAL_JAVA_VERSION): mínimo nos servidores
   --tag vX.Y.Z         versão da branch atual (para ler o java.version do upstream nela)
   --tag-anterior vX    versão anterior (para dizer se o upstream mudou o java.version)
@@ -13,7 +16,7 @@ no Git Bash), sem executar nada nele:
   - JDKs/JREs instalados em Program Files\\Java (e Corretto, Adoptium, Zulu...), pela versão do
     arquivo "release" ou pelo nome da pasta;
   - Java usado de fato por cada Tomcat (último log de inicialização: "Java Home"/"JVM Version") e
-    por cada GlassFish (AS_JAVA do asenv.bat), e as aplicações com a biblioteca nfe em cada um.
+    por cada GlassFish (AS_JAVA do asenv.bat), e as aplicações com a biblioteca em cada um.
 Compara o Java em uso com o mínimo da biblioteca, com o Java desta máquina e com a última versão
 publicada do Amazon Corretto da mesma versão principal (GitHub; sem conexão, só não compara).
 """
@@ -115,7 +118,7 @@ def ultimas_corretto():
         try:
             req = urllib.request.Request(f"https://api.github.com/repos/corretto/corretto-{major}/releases/latest",
                                          headers={"Accept": "application/vnd.github+json",
-                                                  "User-Agent": "aplicar_patches_git_nfe"})
+                                                  "User-Agent": "aplicar_patches_git"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 dados = json.load(r)
         except (OSError, ValueError):
@@ -160,9 +163,13 @@ def instalados(raiz):
     return achados
 
 
-def jars_nfe(pasta_lib):
+# Biblioteca procurada nas aplicações: definida em main() por --artefato/--jar-regex
+ARTEFATO, JAR_REGEX = "nfe", r"(nfe|NfeCore)-[\d.]+.*\.jar$"
+
+
+def jars_lib(pasta_lib):
     try:
-        return sorted(n for n in os.listdir(pasta_lib) if re.match(r"(nfe|NfeCore)-[\d.]+.*\.jar$", n))
+        return sorted(n for n in os.listdir(pasta_lib) if re.match(JAR_REGEX, n))
     except OSError:
         return []
 
@@ -174,7 +181,7 @@ def apps_tomcat(raiz, tomcat):
     except OSError:
         nomes = []
     for nome in nomes:
-        jars = jars_nfe(os.path.join(tomcat, "webapps", nome, "WEB-INF", "lib"))
+        jars = jars_lib(os.path.join(tomcat, "webapps", nome, "WEB-INF", "lib"))
         if jars:
             apps.append({"app": nome, "jars": jars})
     try:
@@ -183,7 +190,7 @@ def apps_tomcat(raiz, tomcat):
     except OSError:
         server_xml = ""
     for doc in re.findall(r'docBase="([A-Za-z]:[^"]+)"', server_xml):
-        jars = jars_nfe(os.path.join(caminho_no_servidor(raiz, doc), "WEB-INF", "lib"))
+        jars = jars_lib(os.path.join(caminho_no_servidor(raiz, doc), "WEB-INF", "lib"))
         if jars:
             apps.append({"app": doc, "jars": jars})
     return apps
@@ -265,7 +272,7 @@ def em_uso(raiz):
                     if not os.path.isdir(pasta_apps):
                         continue
                     for app in sorted(os.listdir(pasta_apps)):
-                        jars = jars_nfe(os.path.join(pasta_apps, app, "WEB-INF", "lib"))
+                        jars = jars_lib(os.path.join(pasta_apps, app, "WEB-INF", "lib"))
                         if jars:
                             apps.append({"app": f"{dom}/{app}", "jars": jars})
             except OSError:
@@ -282,11 +289,11 @@ def avaliar(uso, java_fork, locais, padrao, ultimas):
     sit = []
     if not uso["major"]:
         return [("aviso", "Não foi possível identificar o Java em uso")]
-    usa_nfe = any(j.startswith("nfe-") for a in uso["apps"] for j in a["jars"])
+    usa_lib = any(j.startswith(f"{ARTEFATO}-") for a in uso["apps"] for j in a["jars"])
     if uso["major"] < java_fork:
-        sit.append(("erro" if usa_nfe else "aviso",
+        sit.append(("erro" if usa_lib else "aviso",
                     f"Precisa atualizar: a biblioteca exige Java {java_fork} ou mais novo"
-                    + ("" if usa_nfe else " (nenhuma aplicação com a biblioteca nfe neste serviço)")))
+                    + ("" if usa_lib else f" (nenhuma aplicação com a biblioteca {ARTEFATO} neste serviço)")))
     ultima = ultimas.get(uso["major"])
     if ultima and tuple(uso["tupla"]) < tuple(ultima[0]):
         sit.append(("aviso", f"Atualização disponível: {uso['versao']} → {ultima[1]} (Corretto, {ultima[2]})"))
@@ -307,13 +314,18 @@ def avaliar(uso, java_fork, locais, padrao, ultimas):
 
 # ------------------------------------------------------------------ saída
 def main():
+    global ARTEFATO, JAR_REGEX
     ap = argparse.ArgumentParser()
     ap.add_argument("--java-fork", type=int, default=8)
     ap.add_argument("--tag", default="")
     ap.add_argument("--tag-anterior", default="")
     ap.add_argument("--servidor", action="append", default=[])
+    ap.add_argument("--artefato", default=ARTEFATO)
+    ap.add_argument("--jar-regex", default="")
     ap.add_argument("--json", default="")
     a = ap.parse_args()
+    ARTEFATO = a.artefato
+    JAR_REGEX = a.jar_regex or (JAR_REGEX if a.artefato == "nfe" else rf"{re.escape(a.artefato)}-[\d.]+.*\.jar$")
 
     locais, padrao = javas_locais()
     ultimas = ultimas_corretto()

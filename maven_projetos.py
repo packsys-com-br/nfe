@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Maven: esta máquina, biblioteca (fork) e projetos que usam a biblioteca.
 
-Chamado pelo aplicar_patches_git_nfe.sh (show_maven_projetos), na raiz do fork, com:
+Compartilhado pelo aplicar_patches_git_nfe.sh e pelo aplicar_patches_git_nfse.sh (show_maven_projetos),
+chamado na raiz do fork, com:
+  --artefato A         artifactId da biblioteca (nfe, nfse); --grupos G1,G2: groupIds aceitos
+  --upstream NOME      nome do upstream nos textos (Fincatto, T3W)
   --java-fork N        Java para o qual o fork compila (LOCAL_JAVA_VERSION)
   --tag vX.Y.Z         versão da branch atual; --tag-anterior / --tag-ultima: para comparar os plugins
                        e o Maven mínimo de cada versão (a última = próxima atualização do fork)
@@ -15,7 +18,7 @@ Só lê arquivos (pom.xml, .mvn/wrapper, ~/.m2) e roda 'mvn -v'; nada é compila
     cada plugin, no ~/.m2 ou no Maven Central), últimas versões e o que mudou entre as versões.
   - Projetos: Java de compilação (release/target), versão da biblioteca, Maven Wrapper, parent,
     plugins; se a versão da biblioteca está no ~/.m2 e para qual Java aquele jar foi compilado
-    (o upstream publica para Java 11; o fork instala para Java 8).
+    (o upstream publica para o java.version dele; o fork instala para Java 8).
 """
 import argparse
 import concurrent.futures
@@ -34,7 +37,8 @@ AZUL, VERDE, AMARELO, VERMELHO, CINZA, RESET = ("\033[0;34m", "\033[0;32m", "\03
                                                 "\033[0;31m", "\033[0;90m", "\033[0m")
 CENTRAL = "https://repo.maven.apache.org/maven2"
 M2 = os.path.join(os.path.expanduser("~"), ".m2", "repository")
-GRUPOS_NFE = ("com.github.wmixvideo", "com.github.fincatto")
+# Biblioteca analisada: definida em main() pelos argumentos --artefato/--grupos/--upstream
+ARTEFATO, GRUPOS, UPSTREAM = "nfe", ("com.github.wmixvideo", "com.github.fincatto"), "Fincatto"
 CRITICOS = ("maven-compiler-plugin", "maven-war-plugin", "maven-surefire-plugin", "maven-jar-plugin")
 
 
@@ -55,7 +59,7 @@ def java_major(v):
 
 def baixar(url, timeout=6):
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "aplicar_patches_git_nfe"})
+        req = urllib.request.Request(url, headers={"User-Agent": "aplicar_patches_git"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
     except Exception:
@@ -256,8 +260,8 @@ def info_plugin(nome_versao):
 
 def jar_no_m2(versao):
     """{'caminho', 'java' (bytecode), 'data'} da biblioteca instalada no ~/.m2, ou None."""
-    for g in GRUPOS_NFE:
-        jar = os.path.join(M2, *g.split("."), "nfe", versao, f"nfe-{versao}.jar")
+    for g in GRUPOS:
+        jar = os.path.join(M2, *g.split("."), ARTEFATO, versao, f"{ARTEFATO}-{versao}.jar")
         if not os.path.isfile(jar):
             continue
         java = None
@@ -332,7 +336,7 @@ def modulos(dir_projeto, rel="", vistos=None):
 def avaliar_modulo(mod, java_fork, mvn, versao_fork):
     sit = []
     jm = mod["java_major"]
-    if mod["nfe"] and jm and jm < java_fork:
+    if mod["lib"] and jm and jm < java_fork:
         sit.append(("erro", f"Compila para Java {jm}: a biblioteca exige Java {java_fork} ou mais novo"))
     minimo = javac_minimo(mvn["java_major"])
     if jm and minimo and jm < minimo:
@@ -348,14 +352,14 @@ def avaliar_modulo(mod, java_fork, mvn, versao_fork):
     if exige and usado and usado != "?" and chave(usado) < chave(exige):
         sit.append(("erro", f"Os plugins exigem Maven {exige}+; "
                             + (f"o Maven Wrapper usa {usado}" if mod["wrapper"] else f"esta máquina tem {usado}")))
-    if mod["nfe"]:
-        v = mod["nfe"]["versao"]
-        jar = mod["nfe"]["m2"]
+    if mod["lib"]:
+        v = mod["lib"]["versao"]
+        jar = mod["lib"]["m2"]
         if not jar:
-            sit.append(("aviso", f"nfe {v} não está no ~/.m2: o Maven baixa a do Maven Central (build do upstream, não a do fork)"
-                        if not v.endswith("SNAPSHOT") else f"nfe {v} não está no ~/.m2"))
+            sit.append(("aviso", f"{ARTEFATO} {v} não está no ~/.m2: o Maven baixa a do Maven Central (build do upstream, não a do fork)"
+                        if not v.endswith("SNAPSHOT") else f"{ARTEFATO} {v} não está no ~/.m2"))
         elif jar["java"] and jm and jar["java"] > jm:
-            sit.append(("erro", f"O nfe-{v}.jar do ~/.m2 foi compilado para Java {jar['java']}, acima do Java {jm} "
+            sit.append(("erro", f"O {ARTEFATO}-{v}.jar do ~/.m2 foi compilado para Java {jar['java']}, acima do Java {jm} "
                                 f"do projeto: reinstale pelo fork (mvn clean install)"))
         if versao_fork and estavel(v) and chave(v) < chave(versao_fork):
             sit.append(("info", f"Usa a biblioteca {v}; o fork está na {versao_fork}"))
@@ -369,6 +373,7 @@ def avaliar_modulo(mod, java_fork, mvn, versao_fork):
 
 
 def main():
+    global ARTEFATO, GRUPOS, UPSTREAM
     ap = argparse.ArgumentParser()
     ap.add_argument("--java-fork", type=int, default=8)
     ap.add_argument("--tag", default="")
@@ -377,8 +382,12 @@ def main():
     ap.add_argument("--branch", default="")
     ap.add_argument("--branch-anterior", default="")
     ap.add_argument("--projeto", action="append", default=[])
+    ap.add_argument("--artefato", default=ARTEFATO)
+    ap.add_argument("--grupos", default=",".join(GRUPOS))
+    ap.add_argument("--upstream", default=UPSTREAM)
     ap.add_argument("--json", default="")
     a = ap.parse_args()
+    ARTEFATO, GRUPOS, UPSTREAM = a.artefato, tuple(g for g in a.grupos.split(",") if g), a.upstream
 
     mvn = maven_local()
     titulo = "Maven: esta máquina, biblioteca e projetos"
@@ -398,9 +407,14 @@ def main():
     versoes = []
     for tag, papel in ((a.tag_anterior, f"branch anterior {a.branch_anterior}".strip()),
                        (a.tag, f"branch atual {a.branch}".strip()),
-                       (a.tag_ultima if a.tag_ultima != a.tag else "", "próxima atualização (última da Fincatto)")):
+                       (a.tag_ultima if a.tag_ultima != a.tag else "", f"próxima atualização (última da {UPSTREAM})")):
         if tag:
-            ci = re.search(r"java-version:\s*['\"]?([\w.]+)", git("show", f"{tag}:.github/workflows/maven.yml"))
+            ci = None   # JDK da CI do upstream: maven.yml ou o primeiro workflow com java-version
+            fluxos = git("ls-tree", "--name-only", f"{tag}:.github/workflows").split()
+            for fl in sorted(fluxos, key=lambda n: n not in ("maven.yml", "maven.yaml")):
+                ci = re.search(r"java-version:\s*['\"]?([\w.]+)", git("show", f"{tag}:.github/workflows/{fl}"))
+                if ci:
+                    break
             versoes.append({"tag": tag, "papel": papel, "plugins": plugins_do_pom(git("show", f"{tag}:pom.xml")),
                             "jdk_ci": ci.group(1) if ci else ""})
 
@@ -414,17 +428,17 @@ def main():
             props, plugins, deps = efetivo(cad)
             jm, jtxt, jfonte = java_de_compilacao(props, plugins)
             # Usa a biblioteca: em <dependencies> (dele ou herdada); a versão pode vir do <dependencyManagement>
-            nfes = [d for d in deps if d["groupId"] in GRUPOS_NFE and d["artifactId"] == "nfe"]
-            nfe = None
-            if any(not d["gerenciada"] for d in nfes):
-                nfe = next((d for d in nfes if not d["gerenciada"] and d["version"]), None) \
-                    or next((d for d in nfes if d["version"]), None)
+            libs = [d for d in deps if d["groupId"] in GRUPOS and d["artifactId"] == ARTEFATO]
+            lib = None
+            if any(not d["gerenciada"] for d in libs):
+                lib = next((d for d in libs if not d["gerenciada"] and d["version"]), None) \
+                    or next((d for d in libs if d["version"]), None)
             pai = pom["parent"]
             externo = pai and not (len(cad) > 1 and cad[1].get("local"))
             proj["modulos"].append({
                 "modulo": rel or "(raiz)", "artifactId": pom["artifactId"], "packaging": pom["packaging"],
                 "java_major": jm, "java": jtxt, "java_fonte": jfonte,
-                "nfe": {"versao": resolver(nfe["version"], props)} if nfe else None,
+                "lib": {"versao": resolver(lib["version"], props)} if lib else None,
                 "parent": f'{pai["groupId"]}:{pai["artifactId"]}:{pai["version"]}' if pai and externo else "",
                 "plugins": [{"nome": n, "plugin": n.split(":")[1], "versao": p["version"], "origem": p["origem"]}
                             for n, p in sorted(plugins.items()) if p["declarado"] or n.endswith(CRITICOS)],
@@ -451,8 +465,8 @@ def main():
         for m in pr["modulos"]:
             m["plugins"] = [dict(plugin_info(p["nome"], p["versao"]), origem=p["origem"]) for p in m["plugins"]]
             m["maven_minimo"] = max((p["maven_minimo"] for p in m["plugins"] if p["maven_minimo"]), key=chave, default="")
-            if m["nfe"]:
-                m["nfe"]["m2"] = jar_no_m2(m["nfe"]["versao"])
+            if m["lib"]:
+                m["lib"]["m2"] = jar_no_m2(m["lib"]["versao"])
             m["situacoes"] = avaliar_modulo(m, a.java_fork, mvn, versao_fork)
 
     ult3 = ultimas.get(mvn["versao"].split(".")[0]) if mvn["versao"] else ""
@@ -489,7 +503,7 @@ def main():
         else:
             texto = f"{rotulo}: o Maven mínimo muda de {ma} para {md} (por causa do {depois['definido_por']})"
         if antes["jdk_ci"] != depois["jdk_ci"]:
-            texto += f"; a CI da Fincatto passa a compilar com JDK {depois['jdk_ci']} (era {antes['jdk_ci']})"
+            texto += f"; a CI da {UPSTREAM} passa a compilar com JDK {depois['jdk_ci']} (era {antes['jdk_ci']})"
         if not depois["atende"]:
             cor_c = "erro"
             texto += (f". O Maven desta máquina ({mvn['versao']}) {'vai precisar' if proxima else 'precisa'} ser atualizado "
@@ -500,9 +514,12 @@ def main():
         conclusoes.append({"cor": cor_c, "texto": texto, "proxima": proxima})
     if versoes and not any(c["proxima"] for c in conclusoes):
         conclusoes.append({"cor": "ok", "proxima": True, "texto": "Próxima atualização: a branch atual já está na última "
-                           "versão publicada pela Fincatto; não há mudança de Maven pendente"})
+                           f"versão publicada pela {UPSTREAM}; não há mudança de Maven pendente"})
 
+    pom_tag = ler_pom(git("show", f"{a.tag}:pom.xml")) if a.tag else None
+    java_upstream = resolver(pom_tag["props"].get("java.version", ""), pom_tag["props"]) if pom_tag else ""
     dados = {"titulo": titulo, "java_fork": a.java_fork, "maven": mvn, "ultimas": ultimas,
+             "artefato": ARTEFATO, "upstream": UPSTREAM, "java_upstream": java_upstream,
              "maven_situacoes": [{"cor": c, "texto": t} for c, t in sit_mvn],
              "biblioteca": {"versao": pom_fork["version"], "java": resolver(props_fork.get("java.version", ""), props_fork),
                             "plugins": lib_plugins, "maven_minimo": lib_minimo, "m2": jar_fork,
@@ -526,30 +543,32 @@ def main():
           + ", ".join(f"{p['plugin']} {p['versao']}" + (f" (última {p['ultima']})" if p["ultima"] and chave(p["versao"]) < chave(p["ultima"]) else "")
                       for p in lib_plugins) + ".")
     if jar_fork:
-        print(f"    nfe-{versao_fork}.jar no ~/.m2: compilado para Java {jar_fork['java'] or '?'} (instalado em {jar_fork['data']}).")
+        print(f"    {ARTEFATO}-{versao_fork}.jar no ~/.m2: compilado para Java {jar_fork['java'] or '?'} (instalado em {jar_fork['data']}).")
     else:
-        print(f"    {AMARELO}nfe-{versao_fork}.jar ainda não está no ~/.m2 (rode 'mvn clean install' no fork).{RESET}")
+        print(f"    {AMARELO}{ARTEFATO}-{versao_fork}.jar ainda não está no ~/.m2 (rode 'mvn clean install' no fork).{RESET}")
     for v in versoes:
         print(f"    {v['tag'].lstrip('v')} ({v['papel']}): Maven mínimo {v['maven_minimo'] or '?'}"
               + (f" (definido pelo {v['definido_por']})" if v["definido_por"] else "")
-              + (f", CI da Fincatto com JDK {v['jdk_ci']}" if v["jdk_ci"] else "") + ".")
+              + (f", CI da {UPSTREAM} com JDK {v['jdk_ci']}" if v["jdk_ci"] else "") + ".")
     for c in conclusoes:
         print(f"    {cor[c['cor']]}{c['texto']}.{RESET}")
     for c in comparacoes:
         mud = ", ".join(f"{p['plugin']} {p['antes'] or '—'} → {p['depois'] or '—'}" for p in c["plugins"]) or "nenhuma"
         print(f"    Plugins {c['de'].lstrip('v')} → {c['para'].lstrip('v')}: {mud}.")
+    if not projetos:
+        print(f"  - Nenhum projeto que use a biblioteca {ARTEFATO} foi encontrado.")
     for pr in projetos:
         print()
         print(f"  - Projeto {pr['nome']} ({pr['branch'] or 'sem git'})"
               + (f", Maven Wrapper {pr['wrapper']}" if pr["wrapper"] else "") + ":")
         for m in pr["modulos"]:
-            if m["packaging"] == "pom" and not m["nfe"] and len(pr["modulos"]) > 1:
+            if m["packaging"] == "pom" and not m["lib"] and len(pr["modulos"]) > 1:
                 continue
             cores = [s["cor"] for s in m["situacoes"]]
             c = VERMELHO if "erro" in cores else AMARELO if "aviso" in cores else VERDE
-            nfe = f", nfe {m['nfe']['versao']}" if m["nfe"] else ""
+            lib = f", {ARTEFATO} {m['lib']['versao']}" if m["lib"] else ""
             pai = f", parent {m['parent']}" if m["parent"] else ""
-            print(f"      {c}{m['modulo']} [{m['packaging']}]: Java {m['java'] or '?'}{nfe}{RESET}{CINZA}{pai}{RESET}")
+            print(f"      {c}{m['modulo']} [{m['packaging']}]: Java {m['java'] or '?'}{lib}{RESET}{CINZA}{pai}{RESET}")
             for s in m["situacoes"]:
                 if s["cor"] != "ok":
                     print(f"          {s['texto']}")

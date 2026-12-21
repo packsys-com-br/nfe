@@ -5,7 +5,7 @@ Chamado pelo próprio script ao final da execução (finish_relatorio), com:
   --modo         sincronizacao | cronograma
   --log          tudo o que apareceu no terminal (com as cores ANSI)
   --json         dados estruturados do cronograma/NTs (só no modo cronograma)
-  --diferencas   diferenças entre versões (diferencas_versoes.py), nos dois modos
+  --diferencas   diferenças entre versões (diferencas_versoes_nfe.py), nos dois modos
   --java         versões do Java da máquina e dos servidores (java_servidores.py), nos dois modos
   --maven        Maven da máquina, da biblioteca e dos projetos (maven_projetos.py), nos dois modos
   --saida        arquivo HTML a gerar
@@ -515,7 +515,7 @@ Reforma Tributária, da mais antiga para a mais recente. Fontes:
 
 # ------------------------------------------------- diferenças entre versões (os dois modos)
 def ler_diferencas(caminho):
-    """Comparações gravadas pelo diferencas_versoes.py (lista vazia se não houver)."""
+    """Comparações gravadas pelo diferencas_versoes_nfe.py (lista vazia se não houver)."""
     if not caminho or not os.path.exists(caminho):
         return []
     try:
@@ -720,7 +720,8 @@ Amazon Corretto da mesma versão principal.</p>
 
 
 def html_maven(d, id_secao="maven"):
-    """Maven (maven_projetos.py): esta máquina, plugins da biblioteca e projetos consumidores."""
+    """Maven (maven_projetos.py): esta máquina, plugins da biblioteca e projetos consumidores.
+    Igual no relatorio_html_nfe.py e no relatorio_html_nfse.py."""
     cor_pill = {"ok": "p-ok", "aviso": "p-aviso", "erro": "p-erro", "info": ""}
 
     def pills(sits):
@@ -732,6 +733,7 @@ def html_maven(d, id_secao="maven"):
             [int(n) for n in re.findall(r"\d+", p["versao"])] < [int(n) for n in re.findall(r"\d+", p["ultima"])]
 
     mvn, lib = d["maven"], d["biblioteca"]
+    artefato, upstream = d.get("artefato", "nfe"), d.get("upstream", "Fincatto")
     mods = [m for pr in d["projetos"] for m in pr["modulos"]]
     com_erro = sum(1 for m in mods if any(x["cor"] == "erro" for x in m["situacoes"]))
     com_aviso = sum(1 for m in mods if any(x["cor"] == "aviso" for x in m["situacoes"]))
@@ -765,36 +767,36 @@ def html_maven(d, id_secao="maven"):
     if lin_ver:
         bloco_versoes = f'''<div class="sub"><h3>Maven mínimo por versão: branch anterior, atual e próxima atualização</h3>
 {pills(lib.get("conclusoes", []))}
-{tabela(th("Versão") + th("Branch") + th("Maven mínimo (plugin que exige)") + th("JDK da CI da Fincatto") + th(f'Maven desta máquina ({mvn["versao"] or "?"})'), lin_ver)}
+{tabela(th("Versão") + th("Branch") + th("Maven mínimo (plugin que exige)") + th(f"JDK da CI da {upstream}") + th(f'Maven desta máquina ({mvn["versao"] or "?"})'), lin_ver)}
 </div>'''
     blocos = []
     for pr in d["projetos"]:
         linhas = []
         for m in pr["modulos"]:
-            if m["packaging"] == "pom" and not m["nfe"] and len(pr["modulos"]) > 1:
+            if m["packaging"] == "pom" and not m["lib"] and len(pr["modulos"]) > 1:
                 continue
             plugins = ", ".join(f'{esc(p["plugin"])} {esc(p["versao"] or "(sem versão)")}'
                                 + (f' <span class="sub-texto">→ {esc(p["ultima"])}</span>' if desat(p) else "")
                                 for p in m["plugins"]) or "—"
-            nfe = "—"
-            if m["nfe"]:
-                j = m["nfe"].get("m2")
-                nfe = (f'<strong>{esc(m["nfe"]["versao"])}</strong><div class="sub-texto">'
+            lib_txt = "—"
+            if m["lib"]:
+                j = m["lib"].get("m2")
+                lib_txt = (f'<strong>{esc(m["lib"]["versao"])}</strong><div class="sub-texto">'
                        + (f'~/.m2: Java {esc(j["java"] or "?")}' if j else "fora do ~/.m2") + "</div>")
             linhas.append("<tr>" + td(f'<strong>{esc(m["modulo"])}</strong><div class="sub-texto">{esc(m["packaging"])}'
                                       + (f' · parent {esc(m["parent"])}' if m["parent"] else "") + "</div>")
                           + td(f'<strong>{esc(m["java"] or "?")}</strong><div class="sub-texto">{esc(m["java_fonte"])}</div>',
                                m["java_major"] or 0)
-                          + td(nfe) + td(pills(m["situacoes"])) + td(f'<span class="sub-texto">{plugins}</span>') + "</tr>")
+                          + td(lib_txt) + td(pills(m["situacoes"])) + td(f'<span class="sub-texto">{plugins}</span>') + "</tr>")
         extra = f' · Maven Wrapper {esc(pr["wrapper"])}' if pr["wrapper"] else " · sem Maven Wrapper (usa o mvn da máquina)"
         blocos.append(f'''<div class="sub"><h3>Projeto {esc(pr["nome"])}</h3>
 <p class="sub-texto"><code>{esc(pr["dir"])}</code> · branch {esc(pr["branch"] or "sem git")}{extra}</p>
-{tabela(th("Módulo") + th("Java de compilação", "numero") + th("Biblioteca nfe") + th("Situação") + th("Plugins"), linhas)}
+{tabela(th("Módulo") + th("Java de compilação", "numero") + th(f"Biblioteca {esc(artefato)}") + th("Situação") + th("Plugins"), linhas)}
 </div>''')
     return f'''{secao_abre(id_secao, d["titulo"])}
 <p class="nota">Java de compilação = release/target do maven-compiler-plugin ou das propriedades maven.compiler.*
 (herdadas do parent quando ele está no projeto ou no ~/.m2). O Maven mínimo vem do &lt;prerequisites&gt; do pom de
-cada plugin. O upstream publica a biblioteca no Maven Central para Java 11; o fork a instala no ~/.m2 para
+cada plugin. O upstream publica a biblioteca no Maven Central para Java {esc(d.get("java_upstream") or "?")}; o fork a instala no ~/.m2 para
 Java {esc(d["java_fork"])}: projetos para Java 8 precisam da versão do ~/.m2.</p>
 {html_cards(cards)}
 <div class="sub"><h3>Esta máquina</h3>
@@ -804,7 +806,7 @@ Java {esc(d["java_fork"])}: projetos para Java 8 precisam da versão do ~/.m2.</
 </div>
 {bloco_versoes}
 <div class="sub"><h3>Biblioteca (fork {esc(lib["versao"])}, java.version {esc(lib["java"])})</h3>
-<p class="sub-texto">nfe no ~/.m2: {jar_txt}</p>
+<p class="sub-texto">{esc(artefato)} no ~/.m2: {jar_txt}</p>
 {tabela(th("Plugin") + th("Versão") + th("Última publicada") + th("Maven mínimo"), lin_lib)}
 {comps}
 </div>
@@ -1099,7 +1101,7 @@ def main():
     ap.add_argument("--modo", default="sincronizacao")
     ap.add_argument("--log", required=True)
     ap.add_argument("--json", default="")
-    ap.add_argument("--diferencas", default="", help="JSON do diferencas_versoes.py (os dois modos)")
+    ap.add_argument("--diferencas", default="", help="JSON do diferencas_versoes_nfe.py (os dois modos)")
     ap.add_argument("--java", default="", help="JSON do java_servidores.py (os dois modos)")
     ap.add_argument("--maven", default="", help="JSON do maven_projetos.py (os dois modos)")
     ap.add_argument("--saida", required=True)
