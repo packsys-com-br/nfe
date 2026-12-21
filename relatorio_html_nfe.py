@@ -24,6 +24,7 @@ import re
 import subprocess
 
 GITHUB_REPO = "https://github.com/fincatto/nfe"
+CENTRAL_BIBLIOTECA = "https://central.sonatype.com/artifact/com.github.wmixvideo/nfe"   # página da biblioteca no Maven Central
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
          "setembro", "outubro", "novembro", "dezembro"]
 ANSI = re.compile(r"\x1b\[([0-9;]*)m")
@@ -533,6 +534,24 @@ def lk_commit(h):
     return f'<a class="hash" href="{GITHUB_REPO}/commit/{esc(h)}" target="_blank" rel="noopener">{esc(h)}</a>'
 
 
+def html_downloads(links):
+    """Botões de download [{rotulo, url}]: o primeiro em destaque. Igual no relatorio_html_nfe.py e no _nfse.py."""
+    if not links:
+        return ""
+    return '<div class="links">' + "".join(
+        f'<a class="link-btn{"" if i == 0 else " secundario"}" href="{esc(l["url"])}" target="_blank" rel="noopener">'
+        f'⬇ {esc(l["rotulo"])}</a>' for i, l in enumerate(links)) + "</div>"
+
+
+def lk_central(artefato, versao):
+    """Versão de uma dependência ("grupo:artefato") com link para a página dela no Maven Central."""
+    if not versao or "$" in versao or ":" not in artefato:
+        return esc(versao or "—")
+    g, a = artefato.split(":", 1)
+    return (f'<a href="https://central.sonatype.com/artifact/{esc(g)}/{esc(a)}/{esc(versao)}" target="_blank" '
+            f'rel="noopener">{esc(versao)}</a>')
+
+
 def tabela(cabecalho, linhas, classe=""):
     if not linhas:
         return '<p class="vazio">Nenhuma alteração.</p>'
@@ -585,7 +604,7 @@ def html_diferencas(c, id_secao):
         for s in c["schemas"]]
     linhas_dep = [
         "<tr>" + td(f'<code>{esc(d["artefato"])}</code>', d["artefato"]) + td(esc(d["antes"] or "—"), d["antes"], "nw")
-        + td(esc(d["depois"] or "—"), d["depois"], "nw") + td(esc(d["escopo"]), d["escopo"], "nw")
+        + td(lk_central(d["artefato"], d["depois"]), d["depois"], "nw") + td(esc(d["escopo"]), d["escopo"], "nw")
         + td(situacao(d["situacao"], d["tipo"]), d["tipo"]) + "</tr>"
         for d in c["dependencias"]]
     linhas_api = (
@@ -622,7 +641,11 @@ def html_diferencas(c, id_secao):
              if api.get("classes_geradas_axis2") else "")
     areas = " · ".join(f'{esc(a["area"])} <strong>{a["commits"]}</strong>' for a in c["areas"])
 
+    links_versao = html_downloads([
+        {"rotulo": f"Notas da versão {para} (GitHub)", "url": f'{GITHUB_REPO}/releases/tag/{c["para"]["tag"]}'},
+        {"rotulo": f"Biblioteca {para} no Maven Central", "url": f"{CENTRAL_BIBLIOTECA}/{para}"}])
     return f'''{secao_abre(id_secao, c["titulo"])}
+{links_versao}
 <p class="nota">O que mudou na biblioteca oficial entre a versão <strong>{esc(de)}</strong>
 ({esc(data_br(c["de"]["data"]))}) e a <strong>{esc(para)}</strong> ({esc(data_br(c["para"]["data"]))}):
 {esc(c["rotulo"])}. Compara as tags do upstream; os ajustes do fork (Java 8, xmlsec, métodos com proxy) são
@@ -679,8 +702,9 @@ def html_java(d, id_secao="java"):
         "<tr>" + td(f'<strong>{esc(l["versao"])}</strong>' + (' <span class="pill p-ok">padrão</span>' if l["padrao"] else ""),
                     ".".join(f"{n:04d}" for n in l["tupla"]))
         + td(esc(l["fornecedor"])) + td(f'<code>{esc(l["caminho"])}</code>')
-        + td(esc(d["ultimas"].get(str(l["major"]), {}).get("versao", "—"))) + "</tr>" for l in d["locais"])
-    ultimas = " · ".join(f'Java {esc(k)}: <strong>{esc(v["versao"])}</strong> ({esc(data_br(v["data"]))})'
+        + td(esc(d["ultimas"].get(str(l["major"]), {}).get("versao", "—")) + html_downloads(l.get("downloads", [])[:1]))
+        + "</tr>" for l in d["locais"])
+    ultimas = " · ".join(f'Java {esc(k)}: <strong>{esc(v["versao"])}</strong>' + (f' ({esc(data_br(v["data"]))})' if v["data"] else "")
                          for k, v in d["ultimas"].items()) or "não consultadas (sem conexão?)"
     blocos = []
     for s in d["servidores"]:
@@ -699,7 +723,7 @@ def html_java(d, id_secao="java"):
             linhas.append("<tr>" + td(f'<strong>{esc(u["servico"])}</strong>')
                           + td(f'<strong>{esc(u["versao"] or "?")}</strong><div class="sub-texto"><code>{esc(u["java_home"])}</code></div>'
                                f'<div class="sub-texto">{esc(u["fonte"])}</div>')
-                          + td(f'<div class="pills">{sit}</div>') + td(apps or '<span class="sub-texto">—</span>') + "</tr>")
+                          + td(f'<div class="pills">{sit}</div>' + html_downloads(u.get("downloads"))) + td(apps or '<span class="sub-texto">—</span>') + "</tr>")
         instalados = ", ".join(f'{i["versao"]}' for i in s["instalados"]) or "nenhum encontrado"
         blocos.append(f'''<div class="sub"><h3>Servidor {esc(s["nome"])}</h3>
 <p class="sub-texto">Instalados: {esc(instalados)}</p>
@@ -750,7 +774,9 @@ def html_maven(d, id_secao="maven"):
                f'(instalado em {esc(data_br(jar["data"]))})' if jar else
                '<span class="pill p-aviso">ainda não está no ~/.m2: rode mvn clean install no fork</span>')
     lin_lib = ["<tr>" + td(f'<strong>{esc(p["plugin"])}</strong>') + td(esc(p["versao"] or "—"))
-               + td(esc(p["ultima"] or "—") + (' <span class="pill p-aviso">nova</span>' if desat(p) else ""))
+               + td((f'<a href="{esc(p["url_ultima"])}" target="_blank" rel="noopener">{esc(p["ultima"])}</a>'
+                     if p.get("url_ultima") else esc(p["ultima"] or "—"))
+                    + (' <span class="pill p-aviso">nova</span>' if desat(p) else ""))
                + td(esc(p["maven_minimo"] or "—")) + "</tr>" for p in lib["plugins"]]
     comps = "".join(
         f'<p class="sub-texto">Plugins {esc(c["de"].lstrip("v"))} → {esc(c["para"].lstrip("v"))}: '
@@ -776,7 +802,8 @@ def html_maven(d, id_secao="maven"):
             if m["packaging"] == "pom" and not m["lib"] and len(pr["modulos"]) > 1:
                 continue
             plugins = ", ".join(f'{esc(p["plugin"])} {esc(p["versao"] or "(sem versão)")}'
-                                + (f' <span class="sub-texto">→ {esc(p["ultima"])}</span>' if desat(p) else "")
+                                + (f' <span class="sub-texto">→ <a href="{esc(p.get("url_ultima", ""))}" target="_blank" '
+                                   f'rel="noopener">{esc(p["ultima"])}</a></span>' if desat(p) else "")
                                 for p in m["plugins"]) or "—"
             lib_txt = "—"
             if m["lib"]:
@@ -787,7 +814,7 @@ def html_maven(d, id_secao="maven"):
                                       + (f' · parent {esc(m["parent"])}' if m["parent"] else "") + "</div>")
                           + td(f'<strong>{esc(m["java"] or "?")}</strong><div class="sub-texto">{esc(m["java_fonte"])}</div>',
                                m["java_major"] or 0)
-                          + td(lib_txt) + td(pills(m["situacoes"])) + td(f'<span class="sub-texto">{plugins}</span>') + "</tr>")
+                          + td(lib_txt) + td(pills(m["situacoes"]) + html_downloads(m.get("downloads"))) + td(f'<span class="sub-texto">{plugins}</span>') + "</tr>")
         extra = f' · Maven Wrapper {esc(pr["wrapper"])}' if pr["wrapper"] else " · sem Maven Wrapper (usa o mvn da máquina)"
         blocos.append(f'''<div class="sub"><h3>Projeto {esc(pr["nome"])}</h3>
 <p class="sub-texto"><code>{esc(pr["dir"])}</code> · branch {esc(pr["branch"] or "sem git")}{extra}</p>
@@ -803,6 +830,7 @@ Java {esc(d["java_fork"])}: projetos para Java 8 precisam da versão do ~/.m2.</
 <p class="sub-texto">Maven {esc(mvn["versao"] or "não encontrado")} com Java {esc(mvn["java"] or "?")}
 {f'· <code>{esc(mvn["home"])}</code>' if mvn["home"] else ""} · Últimas publicadas: {ultimas}</p>
 {pills(d["maven_situacoes"])}
+{html_downloads(d.get("maven_downloads"))}
 </div>
 {bloco_versoes}
 <div class="sub"><h3>Biblioteca (fork {esc(lib["versao"])}, java.version {esc(lib["java"])})</h3>

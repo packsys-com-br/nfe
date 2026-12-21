@@ -111,6 +111,19 @@ def javas_locais():
 
 
 # ------------------------------------------------------------------ últimas publicadas
+def corretto_pelo_download(major):
+    """Alternativa à API do GitHub (limitada a 60 consultas/hora): o link "latest" do Corretto redireciona
+    para o arquivo da versão (…/resources/21.0.13.1.2/…), de onde sai a tag. Sem a data de publicação."""
+    try:
+        req = urllib.request.Request(f"https://corretto.aws/downloads/latest/amazon-corretto-{major}-x64-windows-jdk.msi",
+                                     method="HEAD", headers={"User-Agent": "aplicar_patches_git"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            m = re.search(r"/resources/([\d.]+)/", r.geturl())
+    except (OSError, ValueError):
+        return None
+    return {"tag_name": m.group(1), "published_at": ""} if m else None
+
+
 def ultimas_corretto():
     """{major: (tupla, 'texto', 'data')} da última versão do Amazon Corretto (GitHub, sem login)."""
     ultimas = {}
@@ -122,7 +135,9 @@ def ultimas_corretto():
             with urllib.request.urlopen(req, timeout=15) as r:
                 dados = json.load(r)
         except (OSError, ValueError):
-            continue
+            dados = corretto_pelo_download(major)   # GitHub fora ou no limite de consultas
+            if not dados:
+                continue
         tag = dados.get("tag_name", "")
         p = tag.split(".")
         if major == 8 and len(p) > 1:            # "8.514.01.1" -> 1.8.0_514
@@ -130,8 +145,44 @@ def ultimas_corretto():
         else:                                     # "21.0.13.1.2" -> 21.0.13
             v = versao_java(".".join(p[:3]))
         if v:
-            ultimas[major] = (v[1], v[2], dados.get("published_at", "")[:10])
+            ultimas[major] = (v[1], v[2], dados.get("published_at", "")[:10], tag)
     return ultimas
+
+
+def plataforma_local():
+    """Sufixo do instalador do Corretto para esta máquina: 'aarch64-macos-jdk.pkg', 'x64-windows-jdk.msi'..."""
+    sistema, maq = platform.system(), platform.machine().lower()
+    arq = "aarch64" if maq in ("arm64", "aarch64") else "x64"
+    if sistema == "Darwin":
+        return f"{arq}-macos-jdk.pkg", f"macOS {'Apple Silicon' if arq == 'aarch64' else 'Intel'} (.pkg)"
+    if sistema == "Linux":
+        return f"{arq}-linux-jdk.tar.gz", f"Linux {arq} (.tar.gz)"
+    return "x64-windows-jdk.msi", "Windows x64 (.msi)"
+
+
+def downloads_corretto(major, ultimas, local=False):
+    """Links do instalador (sempre a última versão da linha) e da página da versão no GitHub.
+    Servidores: Windows x64 (.msi); esta máquina: o instalador do sistema dela."""
+    sufixo, rotulo = plataforma_local() if local else ("x64-windows-jdk.msi", "Windows x64 (.msi)")
+    ult = ultimas.get(major)
+    links = [{"rotulo": f"Corretto {major} {ult[1] if ult else ''} {rotulo}".replace("  ", " "),
+              "url": f"https://corretto.aws/downloads/latest/amazon-corretto-{major}-{sufixo}"}]
+    links.append({"rotulo": f"Página da versão (todos os instaladores)",
+                  "url": f"https://github.com/corretto/corretto-{major}/releases" + (f"/tag/{ult[3]}" if ult else "")})
+    return links
+
+
+def downloads_do_uso(uso, java_fork, locais, ultimas):
+    """Corretto a instalar no serviço: o mínimo da biblioteca, se abaixo dele; senão a última da mesma linha."""
+    if not uso["major"]:
+        return []
+    if uso["major"] < java_fork:
+        return downloads_corretto(java_fork, ultimas)
+    ultima = ultimas.get(uso["major"])
+    mais_novo_local = any(l["major"] == uso["major"] and tuple(l["tupla"]) > tuple(uso["tupla"]) for l in locais)
+    if (ultima and tuple(uso["tupla"]) < tuple(ultima[0])) or mais_novo_local:
+        return downloads_corretto(uso["major"], ultimas)
+    return []
 
 
 # ------------------------------------------------------------------ servidores
@@ -296,7 +347,7 @@ def avaliar(uso, java_fork, locais, padrao, ultimas):
                     + ("" if usa_lib else f" (nenhuma aplicação com a biblioteca {ARTEFATO} neste serviço)")))
     ultima = ultimas.get(uso["major"])
     if ultima and tuple(uso["tupla"]) < tuple(ultima[0]):
-        sit.append(("aviso", f"Atualização disponível: {uso['versao']} → {ultima[1]} (Corretto, {ultima[2]})"))
+        sit.append(("aviso", f"Atualização disponível: {uso['versao']} → {ultima[1]} (Corretto" + (f", {ultima[2]})" if ultima[2] else ")")))
     mesmo = [l for l in locais if l["major"] == uso["major"]]
     if mesmo:
         maior = max(mesmo, key=lambda l: tuple(l["tupla"]))
@@ -334,7 +385,8 @@ def main():
     dados = {"titulo": titulo, "java_fork": a.java_fork, "tag": a.tag, "tag_anterior": a.tag_anterior,
              "upstream_atual": up_atual, "upstream_anterior": up_ant,
              "locais": locais, "padrao": padrao[2] if padrao else "",
-             "ultimas": {str(k): {"versao": v[1], "data": v[2]} for k, v in sorted(ultimas.items())},
+             "ultimas": {str(k): {"versao": v[1], "data": v[2], "tag": v[3],
+                                  "downloads": downloads_corretto(k, ultimas, local=True)} for k, v in sorted(ultimas.items())},
              "servidores": []}
 
     print()
@@ -346,13 +398,20 @@ def main():
         txt_up += f" (igual ao da {a.tag_anterior.lstrip('v')})"
     print(f"  - Biblioteca: o fork compila para Java {a.java_fork} (LOCAL_JAVA_VERSION), então os servidores "
           f"precisam de Java {a.java_fork} ou mais novo. {txt_up}.")
+    for l in locais:   # JDKs desta máquina com versão mais nova publicada: link do instalador
+        ult = ultimas.get(l["major"])
+        l["downloads"] = downloads_corretto(l["major"], ultimas, local=True) \
+            if ult and tuple(l["tupla"]) < tuple(ult[0]) else []
     print(f"  - Esta máquina: Java {padrao[2] if padrao else '?'} (padrão)"
           + (f"; instalados: {', '.join(l['versao'] for l in locais)}" if len(locais) > 1 else "") + ".")
     if ultimas:
         print("  - Últimas versões do Amazon Corretto: "
-              + ", ".join(f"{k}: {v[1]} ({v[2][8:10]}/{v[2][5:7]}/{v[2][:4]})" for k, v in sorted(ultimas.items())) + ".")
+              + ", ".join(f"{k}: {v[1]}" + (f" ({v[2][8:10]}/{v[2][5:7]}/{v[2][:4]})" if v[2] else "") for k, v in sorted(ultimas.items())) + ".")
     else:
         print(f"  - {AMARELO}Não foi possível consultar as últimas versões do Corretto (sem conexão?).{RESET}")
+    for l in locais:
+        if l["downloads"]:
+            print(f"    {AMARELO}Java {l['versao']} desta máquina → {ultimas[l['major']][1]}{RESET}: download {l['downloads'][0]['url']}")
 
     for raiz in a.servidor:
         nome = os.path.basename(raiz.rstrip("/")) or raiz
@@ -366,6 +425,7 @@ def main():
         srv["em_uso"] = em_uso(raiz)
         for uso in srv["em_uso"]:
             uso["situacoes"] = [{"cor": c, "texto": t} for c, t in avaliar(uso, a.java_fork, locais, padrao, ultimas)]
+            uso["downloads"] = downloads_do_uso(uso, a.java_fork, locais, ultimas)
         print(f"  - Servidor {nome}: instalados {', '.join(i['versao'] for i in srv['instalados']) or 'nenhum encontrado'}.")
         for uso in srv["em_uso"]:
             cores = [s["cor"] for s in uso["situacoes"]]
@@ -374,6 +434,8 @@ def main():
             print(f"      {cor}{uso['servico']}: Java {uso['versao'] or '?'}{RESET} {CINZA}({uso['fonte']}){RESET}")
             for s in uso["situacoes"]:
                 print(f"          {s['texto']}")
+            for d in uso["downloads"][:1]:
+                print(f"          {CINZA}Download ({d['rotulo']}): {d['url']}{RESET}")
             if apps:
                 print(f"          {CINZA}Com a biblioteca: {apps}{RESET}")
     print(f"    {CINZA}Java em uso: Tomcat pelo último log de inicialização (se o serviço foi trocado de Java depois,"

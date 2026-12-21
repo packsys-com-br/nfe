@@ -92,6 +92,10 @@
 #    compilação, a versão da biblioteca e se ela está no ~/.m2 compilada para um Java
 #    compatível, o Maven Wrapper e os plugins, avisando o que impede a compilação.
 #
+#    Toda atualização sugerida vem com o link de download: Amazon Corretto (instalador para
+#    esta máquina e .msi para os servidores Windows), Maven (.zip/.tar.gz), plugins e
+#    dependências (página no Maven Central) e a versão nova da biblioteca (notas no GitHub).
+#
 # 6. Gera um relatório HTML com tudo o que foi exibido e abre no navegador, com
 #    botões para exportar em PDF (ver relatorio_html_nfe.py). Abre já antes da primeira
 #    pergunta (ex.: "Deseja criar a branch...?") com o que foi levantado até ali, e a

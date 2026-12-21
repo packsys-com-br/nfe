@@ -440,6 +440,9 @@ def lista(itens, fmt, cor=""):
         print(f"      {CINZA}... e mais {len(itens) - LIMITE_TERMINAL} (todos no relatório HTML){RESET}")
 
 
+REPO_UPSTREAM = "https://github.com/fincatto/nfe"   # notas de cada versão: <repo>/releases/tag/vX.Y.Z
+
+
 def imprimir(c):
     r = c["resumo"]
     print()
@@ -448,6 +451,7 @@ def imprimir(c):
           f"({data_br(c['para']['data'])}): {len(c['versoes_publicadas'])} versão(ões) publicada(s) "
           f"({' a '.join(dict.fromkeys([c['versoes_publicadas'][0], c['versoes_publicadas'][-1]])) if c['versoes_publicadas'] else '-'}), "
           f"{r['commits']} commits, {r['prs']} Pull Requests.")
+    print(f"      Notas da versão {c['para']['tag'].lstrip('v')}: {REPO_UPSTREAM}/releases/tag/{c['para']['tag']}")
     if r["arquivos_src_main"]:
         print(f"      Código e recursos (src/main): {r['arquivos_src_main']}")
     print("  - Áreas alteradas (commits): " + ", ".join(f"{a['area']} {a['commits']}" for a in c["areas"]))

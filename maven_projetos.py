@@ -25,6 +25,7 @@ import concurrent.futures
 import datetime
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -289,6 +290,45 @@ def wrapper(dir_projeto):
         return ""
 
 
+# ------------------------------------------------------------------ links de download
+def url_central(g, a, v=""):
+    """Página do artefato no Maven Central (versões, changelog, dependência para o pom)."""
+    return f"https://central.sonatype.com/artifact/{g}/{a}" + (f"/{v}" if v else "")
+
+
+def downloads_maven(versao):
+    """Maven completo da versão: .zip (Windows), .tar.gz (macOS/Linux) e a página oficial."""
+    base = f"{CENTRAL}/org/apache/maven/apache-maven/{versao}/apache-maven-{versao}-bin"
+    principal = (".zip", "Windows") if platform.system() == "Windows" else (".tar.gz", "macOS/Linux")
+    outro = (".tar.gz", "macOS/Linux") if principal[0] == ".zip" else (".zip", "Windows")
+    return [{"rotulo": f"Maven {versao} {principal[1]} ({principal[0]})", "url": base + principal[0]},
+            {"rotulo": f"Maven {versao} {outro[1]} ({outro[0]})", "url": base + outro[0]},
+            {"rotulo": "Página de download do Maven", "url": "https://maven.apache.org/download.cgi"}]
+
+
+def jdk_instalado(major):
+    """Caminho do JDK <major> já instalado nesta máquina (macOS: /usr/libexec/java_home), ou ''."""
+    if platform.system() != "Darwin":
+        return ""
+    try:
+        r = subprocess.run(["/usr/libexec/java_home", "-F", "-v", "1.8" if major == 8 else str(major)],
+                           capture_output=True, timeout=10)
+        return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def downloads_jdk(major):
+    """Instalador do Amazon Corretto <major> (última versão) para esta máquina e a lista de versões."""
+    sistema, maq = platform.system(), platform.machine().lower()
+    arq = "aarch64" if maq in ("arm64", "aarch64") else "x64"
+    sufixo, rotulo = ((f"{arq}-macos-jdk.pkg", f"macOS {'Apple Silicon' if arq == 'aarch64' else 'Intel'} (.pkg)")
+                      if sistema == "Darwin" else (f"{arq}-linux-jdk.tar.gz", f"Linux {arq} (.tar.gz)")
+                      if sistema == "Linux" else ("x64-windows-jdk.msi", "Windows x64 (.msi)"))
+    return [{"rotulo": f"Corretto {major} {rotulo}", "url": f"https://corretto.aws/downloads/latest/amazon-corretto-{major}-{sufixo}"},
+            {"rotulo": "Todas as versões do Corretto", "url": f"https://github.com/corretto/corretto-{major}/releases"}]
+
+
 def javac_minimo(jdk):
     """Menor --release/target que o javac do JDK aceita."""
     if not jdk:
@@ -342,9 +382,16 @@ def avaliar_modulo(mod, java_fork, mvn, versao_fork):
     if jm and minimo and jm < minimo:
         sit.append(("erro", f"O Java {mvn['java']} do Maven desta máquina não compila para Java {jm} "
                             f"(mínimo {minimo}); use um JDK mais antigo (JAVA_HOME)"))
+    mod["downloads"] = []
     if jm and mvn["java_major"] and jm > mvn["java_major"]:
-        sit.append(("erro", f"Compila para Java {jm}, mas o Maven desta máquina usa Java {mvn['java']}: "
-                            f"rode com JAVA_HOME de um JDK {jm}+"))
+        instalado = jdk_instalado(jm)
+        if instalado:
+            sit.append(("erro", f"Compila para Java {jm}, mas o Maven desta máquina usa Java {mvn['java']}: "
+                                f"o JDK {jm} já está instalado; rode com JAVA_HOME={instalado}"))
+        else:
+            sit.append(("erro", f"Compila para Java {jm}, mas o Maven desta máquina usa Java {mvn['java']}: "
+                                f"instale um JDK {jm}+ e rode com JAVA_HOME apontando para ele"))
+            mod["downloads"] = downloads_jdk(jm)
     if not jm and mod["packaging"] != "pom":
         sit.append(("aviso", "Java de compilação não definido no pom (vale o padrão do maven-compiler-plugin)"))
     exige = mod["maven_minimo"]
@@ -457,7 +504,10 @@ def main():
 
     def plugin_info(nome, versao):
         minimo, ultima = infos.get((nome, versao), ("", ""))
-        return {"plugin": nome.split(":")[1], "versao": versao, "maven_minimo": minimo, "ultima": ultima}
+        g, art = nome.split(":")
+        return {"plugin": art, "versao": versao, "maven_minimo": minimo, "ultima": ultima,
+                "url": url_central(g, art, versao if versao and not versao.startswith("$") else ""),
+                "url_ultima": url_central(g, art, ultima) if ultima else ""}
 
     lib_plugins = [plugin_info(n, p["version"]) for n, p in sorted(plugins_fork.items())]
     lib_minimo = max((p["maven_minimo"] for p in lib_plugins if p["maven_minimo"]), key=chave, default="")
@@ -511,7 +561,8 @@ def main():
         else:
             cor_c = "aviso" if ma != md else "ok"
             texto += f". O Maven desta máquina ({mvn['versao'] or '?'}) atende" + (": não precisa atualizar" if proxima else "")
-        conclusoes.append({"cor": cor_c, "texto": texto, "proxima": proxima})
+        conclusoes.append({"cor": cor_c, "texto": texto, "proxima": proxima,
+                           "downloads": downloads_maven(ult3 or md) if not depois["atende"] else []})
     if versoes and not any(c["proxima"] for c in conclusoes):
         conclusoes.append({"cor": "ok", "proxima": True, "texto": "Próxima atualização: a branch atual já está na última "
                            f"versão publicada pela {UPSTREAM}; não há mudança de Maven pendente"})
@@ -521,6 +572,10 @@ def main():
     dados = {"titulo": titulo, "java_fork": a.java_fork, "maven": mvn, "ultimas": ultimas,
              "artefato": ARTEFATO, "upstream": UPSTREAM, "java_upstream": java_upstream,
              "maven_situacoes": [{"cor": c, "texto": t} for c, t in sit_mvn],
+             # Maven a baixar: a última da mesma linha, quando há versão nova ou alguma versão exige uma mais nova
+             "maven_downloads": downloads_maven(ult3 or (ultimas and list(ultimas.values())[-1]) or "")
+             if (not mvn["versao"] or any(c in ("erro", "aviso") for c, _ in sit_mvn)
+                 or any(c["downloads"] for c in conclusoes)) and (ult3 or ultimas) else [],
              "biblioteca": {"versao": pom_fork["version"], "java": resolver(props_fork.get("java.version", ""), props_fork),
                             "plugins": lib_plugins, "maven_minimo": lib_minimo, "m2": jar_fork,
                             "comparacoes": comparacoes, "versoes": versoes, "conclusoes": conclusoes},
@@ -538,6 +593,8 @@ def main():
         print(f"    {AMARELO}Não foi possível consultar o Maven Central (sem conexão?).{RESET}")
     for c, t in sit_mvn:
         print(f"    {cor[c]}{t}{RESET}")
+    for d in dados["maven_downloads"][:1]:
+        print(f"    {CINZA}Download ({d['rotulo']}): {d['url']}{RESET}")
     print(f"  - Biblioteca (fork {pom_fork['version']}, java.version {dados['biblioteca']['java']}): "
           f"Maven mínimo {lib_minimo or '?'}; plugins: "
           + ", ".join(f"{p['plugin']} {p['versao']}" + (f" (última {p['ultima']})" if p["ultima"] and chave(p["versao"]) < chave(p["ultima"]) else "")
@@ -572,6 +629,8 @@ def main():
             for s in m["situacoes"]:
                 if s["cor"] != "ok":
                     print(f"          {s['texto']}")
+            for d in m["downloads"][:1]:
+                print(f"          {CINZA}Download ({d['rotulo']}): {d['url']}{RESET}")
 
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:
