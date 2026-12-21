@@ -85,6 +85,13 @@
 #    biblioteca (LOCAL_JAVA_VERSION), mais antigo que o desta máquina ou com versão mais
 #    nova publicada do Amazon Corretto.
 #
+#    E o Maven (ver maven_projetos.py): versão desta máquina (e o Java que ela usa) contra a
+#    última publicada; Maven mínimo da branch anterior, da atual e da próxima atualização
+#    (última versão da Fincatto), dizendo se o Maven desta máquina vai precisar ser
+#    atualizado; plugins da biblioteca e o que mudou entre as versões; e, em cada projeto que usa a biblioteca (e seus módulos), o Java de
+#    compilação, a versão da biblioteca e se ela está no ~/.m2 compilada para um Java
+#    compatível, o Maven Wrapper e os plugins, avisando o que impede a compilação.
+#
 # 6. Gera um relatório HTML com tudo o que foi exibido e abre no navegador, com
 #    botões para exportar em PDF (ver relatorio_html.py). Abre já antes da primeira
 #    pergunta (ex.: "Deseja criar a branch...?") com o que foi levantado até ali, e a
@@ -117,8 +124,11 @@ LOCAL_XMLSEC_VERSION="3.0.6"
 # biblioteca. Preencha só para fixar a lista (caminhos completos), ignorando a busca.
 PROJETOS_DIRS=()
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# Raiz do fork: o repositório git de onde o script é executado (o script pode ficar em outra pasta)
+FORK_DIR="$(git rev-parse --show-toplevel 2> /dev/null)" || FORK_DIR=""
+FORK_DIR="$(cd "${FORK_DIR:-.}" && pwd)"
 # Pasta onde procurar os projetos: por padrão, a pasta onde está o fork (a pasta-pai dele)
-PROJETOS_BASE_DIR="${PROJETOS_BASE_DIR:-$(dirname "${SCRIPT_DIR}")}"
+PROJETOS_BASE_DIR="${PROJETOS_BASE_DIR:-$(dirname "${FORK_DIR}")}"
 NFE_GROUP_IDS="com.github.wmixvideo com.github.fincatto"   # groupId da dependência (artifactId: nfe)
 
 # Cronograma da Reforma Tributária e Notas Técnicas (ver show_cronograma_nts).
@@ -143,6 +153,7 @@ SERVIDORES_JAVA_DIRS=(
     "/Volumes/186.250.136.213"
 )
 JAVA_GERADOR="${SCRIPT_DIR}/java_servidores.py"
+MAVEN_GERADOR="${SCRIPT_DIR}/maven_projetos.py"   # Maven da máquina, da biblioteca e dos projetos (show_maven_projetos)
 RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador
 
 # Preenchido durante a execução com os projetos efetivamente preparados
@@ -208,6 +219,7 @@ start_relatorio() {
     RELATORIO_JSON="${RELATORIO_TMP}/cronograma.json"
     RELATORIO_DIFERENCAS="${RELATORIO_TMP}/diferencas.json"
     RELATORIO_JAVA="${RELATORIO_TMP}/java.json"
+    RELATORIO_MAVEN="${RELATORIO_TMP}/maven.json"
     mkdir -p "${RELATORIO_DIR}"
     # Mesmo arquivo do início ao fim: a aba aberta antes das perguntas se atualiza sozinha
     RELATORIO_ARQUIVO="${RELATORIO_DIR}/relatorio_${MODO}_$(date +%Y%m%d_%H%M%S).html"
@@ -239,7 +251,7 @@ gerar_relatorio() {
     local OPCOES=()
     [[ "${FASE}" == "andamento" ]] && OPCOES+=(--em-andamento)
     rodar_python "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
-        --json "${RELATORIO_JSON}" --diferencas "${RELATORIO_DIFERENCAS}" --java "${RELATORIO_JAVA}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
+        --json "${RELATORIO_JSON}" --diferencas "${RELATORIO_DIFERENCAS}" --java "${RELATORIO_JAVA}" --maven "${RELATORIO_MAVEN}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
         --estado-js "$(basename "${RELATORIO_ESTADO}")" --estado-id "${ID}" ${OPCOES[@]+"${OPCOES[@]}"} || return 1
     # Só depois do HTML pronto: a página aberta vê o estado novo e recarrega
     echo "window.__relatorioEstado = \"${ID}\";" > "${RELATORIO_ESTADO}"
@@ -481,7 +493,7 @@ descobrir_projetos() {
     MAIOR_NOVA="${LATEST_TAG%%.*}"
     for DIR in ${CANDIDATOS[@]+"${CANDIDATOS[@]}"}; do
         [[ -e "${DIR}/.git" && -f "${DIR}/pom.xml" ]] || continue
-        [[ "$(cd "${DIR}" && pwd)" == "${SCRIPT_DIR}" ]] && continue
+        [[ "$(cd "${DIR}" && pwd)" == "${FORK_DIR}" ]] && continue
         INFO=$(ler_dependencia_nfe "${DIR}/pom.xml")
         [[ -n "${INFO}" ]] || continue
         PROP="${INFO%%"${TAB}"*}"
@@ -964,6 +976,8 @@ show_diferencas_versoes() {
     fi
     VERSAO_ATUAL="${ATUAL}"
     VERSAO_ANTERIOR="${ANTERIOR}"
+    VERSAO_ULTIMA="${ULTIMA}"
+    BRANCH_ANTERIOR="${BRANCH_ANT}"
     [[ ${#PARES[@]} -gt 0 ]] || return 0
     rodar_python "${DIFERENCAS_GERADOR}" --json "${RELATORIO_DIFERENCAS:-}" "${PARES[@]}" || \
         echo -e "  - ${COLOR_YELLOW}Não foi possível comparar as versões.${COLOR_RESET}"
@@ -982,6 +996,26 @@ show_java_servidores() {
     [[ ${#SERVIDORES_JAVA_DIRS[@]} -gt 0 ]] && echo "Lendo as versões do Java nos servidores (pastas de rede; pode levar alguns segundos)..."
     rodar_python "${JAVA_GERADOR}" --json "${RELATORIO_JAVA:-}" "${OPCOES[@]}" || \
         echo -e "  - ${COLOR_YELLOW}Não foi possível verificar as versões do Java.${COLOR_RESET}"
+    echo ""
+}
+
+show_maven_projetos() {
+    # Maven: versão desta máquina e última publicada; plugins da biblioteca (Maven mínimo, o que mudou
+    # entre as versões); em cada projeto que usa a biblioteca (e seus módulos): Java de compilação,
+    # versão da biblioteca e se ela está no ~/.m2 compilada para o Java certo, Maven Wrapper e plugins.
+    # Só leitura (ver maven_projetos.py).
+    tem_python && [[ -f "${MAVEN_GERADOR}" ]] || return 0
+    local OPCOES=(--java-fork "${LOCAL_JAVA_VERSION%%.*}") I
+    [[ "${LOCAL_JAVA_VERSION}" == 1.* ]] && OPCOES=(--java-fork "${LOCAL_JAVA_VERSION#1.}")
+    [[ -n "${VERSAO_ATUAL:-}" ]] && OPCOES+=(--tag "${VERSAO_ATUAL}")
+    [[ -n "${VERSAO_ANTERIOR:-}" ]] && OPCOES+=(--tag-anterior "${VERSAO_ANTERIOR}")
+    [[ -n "${VERSAO_ULTIMA:-}" ]] && OPCOES+=(--tag-ultima "${VERSAO_ULTIMA}")
+    [[ -n "${BRANCH_ANTERIOR:-}" ]] && OPCOES+=(--branch-anterior "${BRANCH_ANTERIOR}")
+    OPCOES+=(--branch "$(git rev-parse --abbrev-ref HEAD)")
+    descobrir_projetos
+    for I in ${PROJ_DIR[@]+"${!PROJ_DIR[@]}"}; do OPCOES+=(--projeto "${PROJ_DIR[$I]}"); done
+    rodar_python "${MAVEN_GERADOR}" --json "${RELATORIO_MAVEN:-}" "${OPCOES[@]}" || \
+        echo -e "  - ${COLOR_YELLOW}Não foi possível verificar o Maven.${COLOR_RESET}"
     echo ""
 }
 
@@ -1400,9 +1434,10 @@ git fetch --tags ${UPSTREAM_REMOTE}
 echo "Busca concluída."
 echo ""
 
-# --- Diferenças entre a versão anterior e a atual, e versões do Java (nos dois modos) ---
+# --- Diferenças entre a versão anterior e a atual, versões do Java e Maven (nos dois modos) ---
 show_diferencas_versoes
 show_java_servidores
+show_maven_projetos
 
 # --- Cronograma da Reforma Tributária e Notas Técnicas ---
 # Só com --cronograma; a execução normal (sem argumentos) não faz esse levantamento

@@ -7,6 +7,7 @@ Chamado pelo próprio script ao final da execução (finish_relatorio), com:
   --json         dados estruturados do cronograma/NTs (só no modo cronograma)
   --diferencas   diferenças entre versões (diferencas_versoes.py), nos dois modos
   --java         versões do Java da máquina e dos servidores (java_servidores.py), nos dois modos
+  --maven        Maven da máquina, da biblioteca e dos projetos (maven_projetos.py), nos dois modos
   --saida        arquivo HTML a gerar
   --codigo-saida código de saída do script (diferente de 0 = terminou com erro)
 
@@ -718,6 +719,99 @@ Amazon Corretto da mesma versão principal.</p>
 </section>'''
 
 
+def html_maven(d, id_secao="maven"):
+    """Maven (maven_projetos.py): esta máquina, plugins da biblioteca e projetos consumidores."""
+    cor_pill = {"ok": "p-ok", "aviso": "p-aviso", "erro": "p-erro", "info": ""}
+
+    def pills(sits):
+        return '<div class="pills">' + "".join(
+            f'<span class="pill {cor_pill.get(x["cor"], "")}">{esc(x["texto"])}</span> ' for x in sits) + "</div>"
+
+    def desat(p):
+        return p["ultima"] and p["versao"] and p["ultima"] != p["versao"] and \
+            [int(n) for n in re.findall(r"\d+", p["versao"])] < [int(n) for n in re.findall(r"\d+", p["ultima"])]
+
+    mvn, lib = d["maven"], d["biblioteca"]
+    mods = [m for pr in d["projetos"] for m in pr["modulos"]]
+    com_erro = sum(1 for m in mods if any(x["cor"] == "erro" for x in m["situacoes"]))
+    com_aviso = sum(1 for m in mods if any(x["cor"] == "aviso" for x in m["situacoes"]))
+    ultimas = " · ".join(f"Maven {esc(k)}: <strong>{esc(v)}</strong>" for k, v in d["ultimas"].items()) \
+        or "não consultadas (sem conexão?)"
+    cards = [
+        ("Maven desta máquina", mvn["versao"] or "?", "info", f'Java {mvn["java"] or "?"}'),
+        ("Maven mínimo da biblioteca", lib["maven_minimo"] or "?", "info", "prerequisites dos plugins"),
+        ("Módulos com erro", str(com_erro), "erro" if com_erro else "ok", "não compilam ou são incompatíveis"),
+        ("Módulos com aviso", str(com_aviso), "aviso" if com_aviso else "ok", f'{len(d["projetos"])} projeto(s)'),
+    ]
+    jar = lib["m2"]
+    jar_txt = (f'<code>{esc(jar["caminho"])}</code>: compilado para <strong>Java {esc(jar["java"] or "?")}</strong> '
+               f'(instalado em {esc(data_br(jar["data"]))})' if jar else
+               '<span class="pill p-aviso">ainda não está no ~/.m2: rode mvn clean install no fork</span>')
+    lin_lib = ["<tr>" + td(f'<strong>{esc(p["plugin"])}</strong>') + td(esc(p["versao"] or "—"))
+               + td(esc(p["ultima"] or "—") + (' <span class="pill p-aviso">nova</span>' if desat(p) else ""))
+               + td(esc(p["maven_minimo"] or "—")) + "</tr>" for p in lib["plugins"]]
+    comps = "".join(
+        f'<p class="sub-texto">Plugins {esc(c["de"].lstrip("v"))} → {esc(c["para"].lstrip("v"))}: '
+        + (", ".join(f'{esc(p["plugin"])} {esc(p["antes"] or "—")} → <strong>{esc(p["depois"] or "—")}</strong>'
+                     for p in c["plugins"]) or "nenhuma alteração") + "</p>" for c in lib["comparacoes"])
+    lin_ver = ["<tr>" + td(f'<strong>{esc(v["tag"].lstrip("v"))}</strong>') + td(esc(v["papel"]))
+               + td(f'<strong>{esc(v["maven_minimo"] or "?")}</strong>'
+                    + (f'<div class="sub-texto">{esc(v["definido_por"])}</div>' if v["definido_por"] else ""))
+               + td(esc(v["jdk_ci"] or "—"))
+               + td('<span class="pill p-ok">atende</span>' if v["atende"] else
+                    f'<span class="pill p-erro">precisa de {esc(v["maven_minimo"])}+</span>') + "</tr>"
+               for v in lib.get("versoes", [])]
+    bloco_versoes = ""
+    if lin_ver:
+        bloco_versoes = f'''<div class="sub"><h3>Maven mínimo por versão: branch anterior, atual e próxima atualização</h3>
+{pills(lib.get("conclusoes", []))}
+{tabela(th("Versão") + th("Branch") + th("Maven mínimo (plugin que exige)") + th("JDK da CI da Fincatto") + th(f'Maven desta máquina ({mvn["versao"] or "?"})'), lin_ver)}
+</div>'''
+    blocos = []
+    for pr in d["projetos"]:
+        linhas = []
+        for m in pr["modulos"]:
+            if m["packaging"] == "pom" and not m["nfe"] and len(pr["modulos"]) > 1:
+                continue
+            plugins = ", ".join(f'{esc(p["plugin"])} {esc(p["versao"] or "(sem versão)")}'
+                                + (f' <span class="sub-texto">→ {esc(p["ultima"])}</span>' if desat(p) else "")
+                                for p in m["plugins"]) or "—"
+            nfe = "—"
+            if m["nfe"]:
+                j = m["nfe"].get("m2")
+                nfe = (f'<strong>{esc(m["nfe"]["versao"])}</strong><div class="sub-texto">'
+                       + (f'~/.m2: Java {esc(j["java"] or "?")}' if j else "fora do ~/.m2") + "</div>")
+            linhas.append("<tr>" + td(f'<strong>{esc(m["modulo"])}</strong><div class="sub-texto">{esc(m["packaging"])}'
+                                      + (f' · parent {esc(m["parent"])}' if m["parent"] else "") + "</div>")
+                          + td(f'<strong>{esc(m["java"] or "?")}</strong><div class="sub-texto">{esc(m["java_fonte"])}</div>',
+                               m["java_major"] or 0)
+                          + td(nfe) + td(pills(m["situacoes"])) + td(f'<span class="sub-texto">{plugins}</span>') + "</tr>")
+        extra = f' · Maven Wrapper {esc(pr["wrapper"])}' if pr["wrapper"] else " · sem Maven Wrapper (usa o mvn da máquina)"
+        blocos.append(f'''<div class="sub"><h3>Projeto {esc(pr["nome"])}</h3>
+<p class="sub-texto"><code>{esc(pr["dir"])}</code> · branch {esc(pr["branch"] or "sem git")}{extra}</p>
+{tabela(th("Módulo") + th("Java de compilação", "numero") + th("Biblioteca nfe") + th("Situação") + th("Plugins"), linhas)}
+</div>''')
+    return f'''{secao_abre(id_secao, d["titulo"])}
+<p class="nota">Java de compilação = release/target do maven-compiler-plugin ou das propriedades maven.compiler.*
+(herdadas do parent quando ele está no projeto ou no ~/.m2). O Maven mínimo vem do &lt;prerequisites&gt; do pom de
+cada plugin. O upstream publica a biblioteca no Maven Central para Java 11; o fork a instala no ~/.m2 para
+Java {esc(d["java_fork"])}: projetos para Java 8 precisam da versão do ~/.m2.</p>
+{html_cards(cards)}
+<div class="sub"><h3>Esta máquina</h3>
+<p class="sub-texto">Maven {esc(mvn["versao"] or "não encontrado")} com Java {esc(mvn["java"] or "?")}
+{f'· <code>{esc(mvn["home"])}</code>' if mvn["home"] else ""} · Últimas publicadas: {ultimas}</p>
+{pills(d["maven_situacoes"])}
+</div>
+{bloco_versoes}
+<div class="sub"><h3>Biblioteca (fork {esc(lib["versao"])}, java.version {esc(lib["java"])})</h3>
+<p class="sub-texto">nfe no ~/.m2: {jar_txt}</p>
+{tabela(th("Plugin") + th("Versão") + th("Última publicada") + th("Maven mínimo"), lin_lib)}
+{comps}
+</div>
+{"".join(blocos)}
+</section>'''
+
+
 # ----------------------------------------------------------------- página completa
 CSS = r"""
 :root{--fundo:#f4f6f9;--card:#fff;--texto:#1d2733;--suave:#5b6878;--borda:#dde3ea;--azul:#1f5fbf;
@@ -1007,6 +1101,7 @@ def main():
     ap.add_argument("--json", default="")
     ap.add_argument("--diferencas", default="", help="JSON do diferencas_versoes.py (os dois modos)")
     ap.add_argument("--java", default="", help="JSON do java_servidores.py (os dois modos)")
+    ap.add_argument("--maven", default="", help="JSON do maven_projetos.py (os dois modos)")
     ap.add_argument("--saida", required=True)
     ap.add_argument("--codigo-saida", type=int, default=0)
     ap.add_argument("--em-andamento", action="store_true",
@@ -1027,13 +1122,14 @@ def main():
     # Diferenças entre versões: no lugar da seção do log de mesmo título (ou no fim, se não houver)
     comparacoes = ler_diferencas(a.diferencas)
     substituir = {c["titulo"]: html_diferencas(c, f"diferencas-{i}") for i, c in enumerate(comparacoes)}
-    if a.java and os.path.exists(a.java):
-        try:
-            with open(a.java, encoding="utf-8") as f:
-                dados_java = json.load(f)
-            substituir[dados_java["titulo"]] = html_java(dados_java)
-        except (OSError, ValueError, KeyError):
-            pass
+    for arq, gerar in ((a.java, html_java), (a.maven, html_maven)):
+        if arq and os.path.exists(arq):
+            try:
+                with open(arq, encoding="utf-8") as f:
+                    dados_secao = json.load(f)
+                substituir[dados_secao["titulo"]] = gerar(dados_secao)
+            except (OSError, ValueError, KeyError):
+                pass
 
     agora = datetime.datetime.now()
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
