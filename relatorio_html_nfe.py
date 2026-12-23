@@ -851,7 +851,7 @@ CSS = r"""
 body{margin:0;background:var(--fundo);color:var(--texto);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 a{color:var(--azul);text-decoration:none}a:hover{text-decoration:underline}
 .topo{background:linear-gradient(135deg,#17345f,#1f5fbf);color:#fff;padding:22px 0 18px}
-.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.wrap{max-width:1600px;margin:0 auto;padding:0 24px}
 .topo h1{margin:0 0 4px;font-size:22px;font-weight:650}
 .topo .meta{opacity:.85;font-size:13px}
 .barra{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--borda);backdrop-filter:blur(6px)}
@@ -883,6 +883,8 @@ main.wrap{padding-top:20px;padding-bottom:40px}
 .nota{color:var(--suave);font-size:13px;margin:0 0 12px}
 .vazio{color:var(--suave);font-style:italic}
 pre.mono,pre.terminal{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:6px 0 10px;padding:10px 12px;border-radius:6px}
+/* Listas alinhadas em colunas (ex.: projetos com a lib): sem quebra de linha; rolagem horizontal se não couber */
+pre.mono{white-space:pre;word-break:normal;overflow-x:auto}
 pre.mono{background:#f7f9fb;border:1px solid var(--borda)}
 pre.terminal{background:#111820;color:#d7dde4;max-height:none}
 pre.terminal .t-azul{color:#79b0ff}pre.terminal .t-ok{color:#5fd38a}pre.terminal .t-aviso{color:#ffcc55}pre.terminal .t-erro{color:#ff7b72}pre.terminal .t-cinza{color:#8b96a3}pre.terminal a{color:inherit;text-decoration:underline dotted}
@@ -950,6 +952,7 @@ details summary{cursor:pointer;color:var(--azul);font-weight:600}
   .item,.card-resumo,.status,tr{break-inside:avoid}
   h2,h3{break-after:avoid}
   details>*{display:block}
+  pre.mono{white-space:pre-wrap;word-break:break-word;overflow:visible}
   pre.terminal{background:#fff;color:#000;border:1px solid #ccc}
   pre.terminal .t-azul{color:#1f5fbf}pre.terminal .t-ok{color:#1b7f3b}pre.terminal .t-aviso{color:#9a6200}pre.terminal .t-erro{color:#b3261e}
   .resumo{grid-template-columns:repeat(3,1fr)}

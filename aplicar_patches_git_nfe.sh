@@ -88,9 +88,10 @@
 #    E o Maven (ver maven_projetos.py): versão desta máquina (e o Java que ela usa) contra a
 #    última publicada; Maven mínimo da branch anterior, da atual e da próxima atualização
 #    (última versão da Fincatto), dizendo se o Maven desta máquina vai precisar ser
-#    atualizado; plugins da biblioteca e o que mudou entre as versões; e, em cada projeto que usa a biblioteca (e seus módulos), o Java de
-#    compilação, a versão da biblioteca e se ela está no ~/.m2 compilada para um Java
-#    compatível, o Maven Wrapper e os plugins, avisando o que impede a compilação.
+#    atualizado; plugins da biblioteca e o que mudou entre as versões; e, em cada projeto
+#    que usa a biblioteca (e seus módulos), o Java de compilação, a versão da biblioteca e
+#    se ela está no ~/.m2 compilada para um Java compatível, o Maven Wrapper e os plugins,
+#    avisando o que impede a compilação.
 #
 #    Toda atualização sugerida vem com o link de download: Amazon Corretto (instalador para
 #    esta máquina e .msi para os servidores Windows), Maven (.zip/.tar.gz), plugins e
@@ -137,6 +138,7 @@ NFE_GROUP_IDS="com.github.wmixvideo com.github.fincatto"   # groupId da dependê
 # Biblioteca deste script: o fork (pasta de onde o script é executado) precisa ter este artifactId
 # no pom.xml. Evita rodar o script da NF-e no fork da NFS-e (e vice-versa) quando os dois ficam juntos.
 BIBLIOTECA_ARTEFATO="nfe"
+BIBLIOTECA_NOME="Fincatto NF-e"   # nos textos (ex.: "Projetos que possuem a lib ...")
 UPSTREAM_NOME="Fincatto"
 
 # Cronograma da Reforma Tributária e Notas Técnicas (ver show_cronograma_nts).
@@ -334,6 +336,7 @@ check_latest_nfe_version() {
         echo -e "  - ${COLOR_GREEN}🎉 Você está na última versão da NF-e.${COLOR_RESET}"
         show_unreleased_changes
         show_open_pull_requests
+        show_projetos_biblioteca
         oferecer_projetos_consumidores
     else
         NEWEST=$(printf '%s\n%s\n' "$LOCAL_VERSION_CLEAN" "$LATEST_TAG" | sort -V | tail -n1)
@@ -861,8 +864,51 @@ show_open_pull_requests() {
     echo -e "    ${COLOR_YELLOW}(Ainda em análise pela Fincatto: não estão no master e podem ser alterados ou recusados.)${COLOR_RESET}"
 }
 
+# Lista, só para consulta, os projetos em PROJETOS_BASE_DIR que usam a biblioteca: branch, versão
+# e se já estão na última versão publicada (LATEST_TAG). Não altera nada.
+listar_projetos_biblioteca() {
+    local TOTAL I NOME BRANCH LARG=0 LARG_BR=0 BRANCHES=()
+    descobrir_projetos
+    TOTAL=${#PROJ_DIR[@]}
+    if [[ "${TOTAL}" -eq 0 ]]; then
+        echo -e "  - ${COLOR_YELLOW}Nenhum projeto que use a biblioteca foi encontrado em '${PROJETOS_BASE_DIR}'.${COLOR_RESET}"
+        return
+    fi
+    for ((I = 0; I < TOTAL; I++)); do
+        NOME=$(basename "${PROJ_DIR[$I]}")
+        BRANCH=$(git -C "${PROJ_DIR[$I]}" rev-parse --abbrev-ref HEAD 2> /dev/null || echo "?")
+        BRANCHES+=("${BRANCH}")
+        (( ${#NOME} > LARG )) && LARG=${#NOME}
+        (( ${#BRANCH} > LARG_BR )) && LARG_BR=${#BRANCH}
+    done
+    echo "    (em ${PROJETOS_BASE_DIR}; última versão publicada: ${LATEST_TAG})"
+    for ((I = 0; I < TOTAL; I++)); do
+        printf "    %2d) %-*s  branch atual: %-*s  versão: %-14s" "$((I + 1))" "${LARG}" \
+            "$(basename "${PROJ_DIR[$I]}")" "${LARG_BR}" "${BRANCHES[$I]}" "${PROJ_VER[$I]}"
+        if [[ "${PROJ_VER[$I]}" == "${LATEST_TAG}" ]]; then
+            echo -e "  ${COLOR_GREEN}✔ atualizado${COLOR_RESET}"
+        elif [[ "$(maior_versao "${PROJ_VER[$I]}" "${LATEST_TAG}")" == "${PROJ_VER[$I]}" ]]; then
+            echo -e "  ${COLOR_GREEN}✔ atualizado (versão mais nova que a ${LATEST_TAG})${COLOR_RESET}"
+        elif [[ "${PROJ_ANTIGO[$I]}" == "1" ]]; then
+            echo -e "  ${COLOR_RED}✖ desatualizado: versão principal antiga (a última é ${LATEST_TAG})${COLOR_RESET}"
+        else
+            echo -e "  ${COLOR_YELLOW}⚠ desatualizado (a última é ${LATEST_TAG})${COLOR_RESET}"
+        fi
+    done
+}
+
+# Seção "Projetos que possuem a lib ...", logo abaixo dos Pull Requests (com ou sem versão nova)
+show_projetos_biblioteca() {
+    echo ""
+    echo -e "${COLOR_BLUE}  --- Projetos que possuem a lib ${BIBLIOTECA_NOME} ---${COLOR_RESET}"
+    listar_projetos_biblioteca
+}
+
 ask_to_update() {
     show_available_changes
+
+    # Logo abaixo dos Pull Requests: projetos que usam a biblioteca e se já estão na última versão
+    show_projetos_biblioteca
 
     # Se não estiver rodando em um terminal interativo, apenas informa e não pergunta
     if [[ ! -t 0 ]]; then
@@ -876,6 +922,12 @@ ask_to_update() {
     echo ""
     mostrar_relatorio_parcial
     read -r -p "  Deseja criar a branch '${NEW_BRANCH}' e atualizá-la para a versão ${LATEST_TAG} agora? (s/N) " RESPOSTA
+    # Não: encerra o script (a lista de projetos já apareceu acima, antes da pergunta)
+    if [[ ! "$RESPOSTA" =~ ^[SsYy]$ ]]; then
+        echo -e "  - ${COLOR_YELLOW}Atualização adiada. Você pode atualizar depois criando a branch:${COLOR_RESET}"
+        echo "    git checkout -b ${NEW_BRANCH} && git merge v${LATEST_TAG}"
+        exit 0
+    fi
     if [[ "$RESPOSTA" =~ ^[SsYy]$ ]]; then
         # Escolhe já os projetos consumidores; eles só são alterados depois do merge do fork
         selecionar_projetos
@@ -940,9 +992,6 @@ ask_to_update() {
                 echo "    Rode o script de novo depois de resolver o merge para prepará-los."
             fi
         fi
-    else
-        echo -e "  - ${COLOR_YELLOW}Atualização adiada. Você pode atualizar depois criando a branch:${COLOR_RESET}"
-        echo "    git checkout -b ${NEW_BRANCH} && git merge v${LATEST_TAG}"
     fi
 }
 
