@@ -842,6 +842,74 @@ Java {esc(d["java_fork"])}: projetos para Java 8 precisam da versão do ~/.m2.</
 </section>'''
 
 
+def html_danfe(d, id_secao="danfe"):
+    """Layouts do DANFE dos projetos x Notas Técnicas (danfe_layouts_nfe.py)."""
+    cor_pill = {"ok": "p-ok", "aviso": "p-aviso", "erro": "p-erro", "info": ""}
+
+    def pill(cor, txt):
+        return f'<span class="pill {cor_pill.get(cor, "")}">{esc(txt)}</span>'
+
+    arquivos = [x for p in d["projetos"] for x in p["arquivos"]]
+    alterar = sum(1 for x in arquivos if any(f["tipo"] != "facultativo" for n in x["nts"] for f in n["faltas"]))
+    jasper = sum(1 for x in arquivos if x["jasper_cor"] != "ok")
+    mapear = sum(1 for n in d["nts"] if n["cor"] == "erro")
+    cards = [
+        ("Projetos com DANFE", str(len(d["projetos"])), "info", f"{len(arquivos)} layouts"),
+        ("Arquivos jrxml a alterar", str(alterar), "aviso" if alterar else "ok", "falta campo obrigatório ou condicional"),
+        (".jasper a conferir", str(jasper), "aviso" if jasper else "ok", "diferente do jrxml"),
+        ("NTs de DANFE a mapear", str(mapear), "erro" if mapear else "ok", "novas ou com versão nova no portal"),
+    ]
+    aviso = "" if d["portal_ok"] else (
+        '<div class="status s-aviso">Não foi possível ler o Portal da NF-e: comparação feita só com as regras já mapeadas.</div>')
+    lin_nt = []
+    for n in d["nts"]:
+        nome = f'<strong>NT {esc(n["numero"])} {esc(n["versao"])}</strong>'
+        if n["link"]:
+            nome += f'<div><a href="{esc(n["link"])}" target="_blank" rel="noopener">⬇ PDF da NT</a></div>'
+        lin_nt.append("<tr>" + td(nome) + td(esc(data_br(n["data"]) if n["data"] else "—"), n["data"])
+                      + td(esc(n["prazo"])) + td(esc(n["assunto"])) + td(pill(n["cor"], n["situacao"])) + "</tr>")
+    regras = "".join(f'<li>NT {esc(n["numero"])}, item {esc(c["item"])}, <code>{esc(c["arquivo"])}.jrxml</code>: '
+                     f'{esc(c["aviso"])}.</li>' for n in d["nts"] for c in n["conferir"])
+    blocos = []
+    for p in d["projetos"]:
+        linhas = []
+        for x in p["arquivos"]:
+            faltas = [(n, f) for n in x["nts"] for f in n["faltas"]]
+            itens = "".join(
+                f'<div>{pill({"obrigatorio": "erro", "condicional": "aviso"}.get(f["tipo"], "info"), f["tipo"].replace("obrigatorio", "obrigatório"))} '
+                f'{esc(f["campo"])} <code>{esc(f["tag"])}</code> <span class="sub-texto">NT {esc(n["numero"])}, item {esc(f["item"])}'
+                + (" · declarado, mas não impresso" if f["declarado"] else "") + "</span></div>" for n, f in faltas)
+            if len(faltas) > 4:
+                itens = f'<details><summary>{len(faltas)} campos</summary>{itens}</details>'
+            linhas.append("<tr>" + td(f'<strong>{esc(x["nome"])}.jrxml</strong>') + td(pill(x["cor"], x["situacao"]))
+                          + td(itens or '<span class="sub-texto">—</span>')
+                          + td("—" if x["erro"] else pill(x["jasper_cor"], x["jasper_situacao"])) + "</tr>")
+        aplicacao = ""
+        if p["alterar"]:
+            aplicacao = ('<div class="status s-aviso">' + (
+                f'Alteração manual: {esc(p["motivo_manual"])}.' if p["motivo_manual"] else
+                "O script pode alterar os arquivos: na execução sem <code>--cronograma</code>, responda <strong>S</strong> "
+                "à pergunta de atualização e selecione este projeto.") + "</div>")
+        blocos.append(f'''<div class="sub"><h3>Projeto {esc(p["nome"])}</h3>
+<p class="sub-texto"><code>{esc(p["pasta"])}</code> · {"branch " + esc(p["branch"]) if p["git"] else "cópia sem git (só informação)"}</p>
+{aplicacao}
+{tabela(th("Arquivo") + th("Situação") + th("Campos que faltam no jrxml") + th(".jasper"), linhas)}
+</div>''')
+    return f'''{secao_abre(id_secao, d["titulo"])}
+<p class="nota">Campos exigidos pelas Notas Técnicas de DANFE comparados com os que cada .jrxml imprime. Os
+arquivos só são alterados depois do <strong>S</strong> na pergunta de atualização, nos projetos selecionados. <strong>Obrigatório</strong>: precisa estar no layout; <strong>condicional</strong>: sai só quando informado no
+XML, mas o layout precisa prever; <strong>facultativo</strong>: a NT deixa opcional. As NTs vêm do
+<a href="{esc(d["nt_url"])}" target="_blank" rel="noopener">Portal da NF-e</a> (as que citam DANFE no assunto).</p>
+{aviso}
+{html_cards(cards)}
+<div class="sub"><h3>Notas Técnicas de DANFE</h3>
+{tabela(th("Nota Técnica") + th("Publicação") + th("Prazo") + th("Assunto") + th("Situação"), lin_nt)}
+</div>
+{f'<div class="sub"><h3>Regras de cálculo a conferir manualmente</h3><ul class="obs">{regras}</ul></div>' if regras else ""}
+{"".join(blocos) or '<p class="vazio">Nenhum layout de DANFE encontrado.</p>'}
+</section>'''
+
+
 # ----------------------------------------------------------------- página completa
 CSS = r"""
 :root{--fundo:#f4f6f9;--card:#fff;--texto:#1d2733;--suave:#5b6878;--borda:#dde3ea;--azul:#1f5fbf;
@@ -1135,6 +1203,7 @@ def main():
     ap.add_argument("--diferencas", default="", help="JSON do diferencas_versoes_nfe.py (os dois modos)")
     ap.add_argument("--java", default="", help="JSON do java_servidores.py (os dois modos)")
     ap.add_argument("--maven", default="", help="JSON do maven_projetos.py (os dois modos)")
+    ap.add_argument("--danfe", default="", help="JSON do danfe_layouts_nfe.py (os dois modos)")
     ap.add_argument("--saida", required=True)
     ap.add_argument("--codigo-saida", type=int, default=0)
     ap.add_argument("--em-andamento", action="store_true",
@@ -1155,7 +1224,7 @@ def main():
     # Diferenças entre versões: no lugar da seção do log de mesmo título (ou no fim, se não houver)
     comparacoes = ler_diferencas(a.diferencas)
     substituir = {c["titulo"]: html_diferencas(c, f"diferencas-{i}") for i, c in enumerate(comparacoes)}
-    for arq, gerar in ((a.java, html_java), (a.maven, html_maven)):
+    for arq, gerar in ((a.java, html_java), (a.maven, html_maven), (a.danfe, html_danfe)):
         if arq and os.path.exists(arq):
             try:
                 with open(arq, encoding="utf-8") as f:

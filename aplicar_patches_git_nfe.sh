@@ -97,6 +97,15 @@
 #    esta máquina e .msi para os servidores Windows), Maven (.zip/.tar.gz), plugins e
 #    dependências (página no Maven Central) e a versão nova da biblioteca (notas no GitHub).
 #
+#    E os layouts do DANFE NF-e (ver danfe_layouts_nfe.py): procura os danfe*.jrxml/danfe*.jasper
+#    em cada projeto de PROJETOS_BASE_DIR e mostra, por arquivo, os campos exigidos pelas Notas
+#    Técnicas de DANFE que ainda faltam no jrxml, as regras de cálculo a conferir e se o .jasper
+#    corresponde ao jrxml. NT de DANFE nova no portal aparece como "mapear campos" até ser
+#    incluída em REGRAS, no danfe_layouts_nfe.py. Essa parte é só leitura: os .jrxml/.jasper só
+#    são alterados depois do "S" em "Deseja criar a branch...?", nos projetos selecionados e já na
+#    branch nova de cada um (troca pelo modelo de danfe_modelo_nfe/, sem commit). Layout
+#    personalizado ou com alterações pendentes não é trocado. Com --cronograma, nada é alterado.
+#
 # 6. Gera um relatório HTML com tudo o que foi exibido e abre no navegador, com
 #    botões para exportar em PDF (ver relatorio_html_nfe.py). Abre já antes da primeira
 #    pergunta (ex.: "Deseja criar a branch...?") com o que foi levantado até ali, e a
@@ -167,6 +176,7 @@ SERVIDORES_JAVA_DIRS=(
 )
 JAVA_GERADOR="${SCRIPT_DIR}/java_servidores.py"
 MAVEN_GERADOR="${SCRIPT_DIR}/maven_projetos.py"   # Maven da máquina, da biblioteca e dos projetos (show_maven_projetos)
+DANFE_GERADOR="${SCRIPT_DIR}/danfe_layouts_nfe.py"   # layouts do DANFE dos projetos x NTs (show_danfe_layouts)
 RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador
 
 # Preenchido durante a execução com os projetos efetivamente preparados
@@ -233,6 +243,7 @@ start_relatorio() {
     RELATORIO_DIFERENCAS="${RELATORIO_TMP}/diferencas.json"
     RELATORIO_JAVA="${RELATORIO_TMP}/java.json"
     RELATORIO_MAVEN="${RELATORIO_TMP}/maven.json"
+    RELATORIO_DANFE="${RELATORIO_TMP}/danfe.json"
     mkdir -p "${RELATORIO_DIR}"
     # Mesmo arquivo do início ao fim: a aba aberta antes das perguntas se atualiza sozinha
     RELATORIO_ARQUIVO="${RELATORIO_DIR}/relatorio_${MODO}_$(date +%Y%m%d_%H%M%S).html"
@@ -264,7 +275,7 @@ gerar_relatorio() {
     local OPCOES=()
     [[ "${FASE}" == "andamento" ]] && OPCOES+=(--em-andamento)
     rodar_python "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
-        --json "${RELATORIO_JSON}" --diferencas "${RELATORIO_DIFERENCAS}" --java "${RELATORIO_JAVA}" --maven "${RELATORIO_MAVEN}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
+        --json "${RELATORIO_JSON}" --diferencas "${RELATORIO_DIFERENCAS}" --java "${RELATORIO_JAVA}" --maven "${RELATORIO_MAVEN}" --danfe "${RELATORIO_DANFE}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
         --estado-js "$(basename "${RELATORIO_ESTADO}")" --estado-id "${ID}" ${OPCOES[@]+"${OPCOES[@]}"} || return 1
     # Só depois do HTML pronto: a página aberta vê o estado novo e recarrega
     echo "window.__relatorioEstado = \"${ID}\";" > "${RELATORIO_ESTADO}"
@@ -633,6 +644,15 @@ selecionar_projetos() {
     fi
 }
 
+# Layouts do DANFE do projeto ($1 = pasta), já na branch nova: troca pelo modelo que atende às Notas
+# Técnicas. Só roda com ATUALIZAR_DANFE=1, ligado pela resposta "S" do usuário.
+atualizar_danfe_projeto() {
+    [[ "${ATUALIZAR_DANFE:-0}" == "1" ]] || return 0
+    tem_python && [[ -f "${DANFE_GERADOR}" ]] || return 0
+    rodar_python "${DANFE_GERADOR}" --aplicar "$1" || true
+    DANFE_ALTERADO=1
+}
+
 # Prepara UM projeto consumidor ($1 = índice em PROJ_DIR): cria/muda para a branch
 # nfe_XXXX e atualiza a versão da biblioteca no pom.xml. Retorna 1 (sem abortar o script)
 # se algo impedir a preparação.
@@ -674,6 +694,7 @@ prepare_consumer_project() {
         echo -e "  - ${COLOR_GREEN}pom.xml de '${NOME}' atualizado: dependência nfe na versão ${INFO#*"${TAB}"}${COLOR_RESET}"
     fi
     echo "    (Alteração NÃO commitada — revise na IDE antes de commitar.)"
+    atualizar_danfe_projeto "${DIR}"
     PROJETOS_PREPARADOS+=("${NOME}")
     return 0
 }
@@ -686,6 +707,12 @@ update_consumer_projects() {
             FEITOS="${FEITOS}${I} "
         fi
     done
+
+    # Refaz a seção de layouts do relatório HTML com a situação depois da alteração
+    if [[ "${DANFE_ALTERADO:-0}" == "1" && -n "${RELATORIO_DANFE:-}" ]]; then
+        rodar_python "${DANFE_GERADOR}" --base "${PROJETOS_BASE_DIR}" --nt-url "${NT_PORTAL_URL}" \
+            --meses "${NT_MESES}" --json "${RELATORIO_DANFE}" > /dev/null || true
+    fi
 
     # Lembra dos projetos que ficaram sem preparar
     [[ ${#PROJ_DIR[@]} -gt 0 ]] && echo ""
@@ -724,6 +751,10 @@ oferecer_projetos_consumidores() {
     # Mostra direto o menu numerado (0 ou Enter = nenhum)
     selecionar_projetos agora
     [[ ${#PROJETOS_SELECIONADOS[@]} -gt 0 ]] || return 0
+    # Aqui não houve a pergunta "Deseja criar a branch...?": confirma os layouts à parte
+    mostrar_relatorio_parcial
+    read -r -p "  Deseja também atualizar os layouts do DANFE (jrxml/jasper) desses projetos? (s/N) " RESPOSTA
+    if [[ "${RESPOSTA}" =~ ^[SsYy]$ ]]; then ATUALIZAR_DANFE=1; fi
     update_consumer_projects
     show_final_reminder
 }
@@ -740,6 +771,7 @@ show_final_reminder() {
     echo -e "${COLOR_BLUE}--- Próximos passos (manuais) ---${COLOR_RESET}"
     echo "  1. Compile o projeto NF-e (fork) na IDE."
     echo "  2. Compile o(s) projeto(s) consumidor(es): ${LISTA}."
+    [[ "${DANFE_ALTERADO:-0}" == "1" ]] && echo "     Nos que tiveram os layouts do DANFE atualizados, gere um DANFE de teste."
     echo "  3. Teste a emissão das NF-es antes de fazer commit/push definitivo."
 }
 
@@ -920,6 +952,8 @@ ask_to_update() {
     NEW_BRANCH="nfe_$(echo "$LATEST_TAG" | tr -d '.')"
 
     echo ""
+    echo "    Respondendo S, você escolhe os projetos; neles, os layouts do DANFE (jrxml/jasper) que não atendem"
+    echo "    às Notas Técnicas também serão atualizados (ver a seção de layouts, acima)."
     mostrar_relatorio_parcial
     read -r -p "  Deseja criar a branch '${NEW_BRANCH}' e atualizá-la para a versão ${LATEST_TAG} agora? (s/N) " RESPOSTA
     # Não: encerra o script (a lista de projetos já apareceu acima, antes da pergunta)
@@ -929,6 +963,7 @@ ask_to_update() {
         exit 0
     fi
     if [[ "$RESPOSTA" =~ ^[SsYy]$ ]]; then
+        ATUALIZAR_DANFE=1   # o "S" também autoriza trocar os layouts do DANFE dos projetos selecionados
         # Escolhe já os projetos consumidores; eles só são alterados depois do merge do fork
         selecionar_projetos
 
@@ -1078,6 +1113,18 @@ show_maven_projetos() {
     for I in ${PROJ_DIR[@]+"${!PROJ_DIR[@]}"}; do OPCOES+=(--projeto "${PROJ_DIR[$I]}"); done
     rodar_python "${MAVEN_GERADOR}" --json "${RELATORIO_MAVEN:-}" "${OPCOES[@]}" || \
         echo -e "  - ${COLOR_YELLOW}Não foi possível verificar o Maven.${COLOR_RESET}"
+    echo ""
+}
+
+show_danfe_layouts() {
+    # Layouts do DANFE NF-e (danfe*.jrxml/.jasper) dos projetos em PROJETOS_BASE_DIR x campos exigidos
+    # pelas Notas Técnicas de DANFE. Só leitura (ver danfe_layouts_nfe.py); a alteração é feita por
+    # atualizar_danfe_projeto, depois da confirmação.
+    tem_python && [[ -f "${DANFE_GERADOR}" ]] || return 0
+    echo "Comparando os layouts do DANFE dos projetos com as Notas Técnicas..."
+    rodar_python "${DANFE_GERADOR}" --base "${PROJETOS_BASE_DIR}" --nt-url "${NT_PORTAL_URL}" \
+        --meses "${NT_MESES}" --json "${RELATORIO_DANFE:-}" || \
+        echo -e "  - ${COLOR_YELLOW}Não foi possível verificar os layouts do DANFE.${COLOR_RESET}"
     echo ""
 }
 
@@ -1504,10 +1551,11 @@ git fetch --tags ${UPSTREAM_REMOTE}
 echo "Busca concluída."
 echo ""
 
-# --- Diferenças entre a versão anterior e a atual, versões do Java e Maven (nos dois modos) ---
+# --- Diferenças entre a versão anterior e a atual, versões do Java, Maven e layouts do DANFE (nos dois modos) ---
 show_diferencas_versoes
 show_java_servidores
 show_maven_projetos
+show_danfe_layouts
 
 # --- Cronograma da Reforma Tributária e Notas Técnicas ---
 # Só com --cronograma; a execução normal (sem argumentos) não faz esse levantamento

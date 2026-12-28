@@ -1,0 +1,858 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="danfe1" pageWidth="565" pageHeight="810" columnWidth="565" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+	<property name="ireport.zoom" value="3.9513175103764495"/>
+	<property name="ireport.x" value="951"/>
+	<property name="ireport.y" value="0"/>
+	<style name="campoPequeno" hAlign="Left" vAlign="Top" markup="styled" pattern="" fontName="Verdana" fontSize="4" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false" isPdfEmbedded="false"/>
+	<style name="borda" mode="Transparent" forecolor="#000000" fill="Solid" radius="3" scaleImage="Clip" hAlign="Left" vAlign="Top" markup="none" pattern="" fontName="Verdana" fontSize="5" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="true" isPdfEmbedded="false">
+		<pen lineWidth="0.25"/>
+	</style>
+	<style name="dados" forecolor="#000000" fill="Solid" radius="3" hAlign="Left" vAlign="Middle" markup="styled" pattern="" fontName="Verdana" fontSize="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false" isPdfEmbedded="false">
+		<pen lineWidth="0.25"/>
+	</style>
+	<style name="detail" forecolor="#000000" fill="Solid" radius="3" hAlign="Left" vAlign="Middle" markup="styled" pattern="" fontName="Verdana" fontSize="5" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false" isPdfEmbedded="false">
+		<pen lineWidth="0.25"/>
+		<box>
+			<pen lineWidth="0.25" lineStyle="Solid"/>
+			<topPen lineWidth="0.0" lineStyle="Solid"/>
+			<leftPen lineWidth="0.25" lineStyle="Solid"/>
+			<bottomPen lineWidth="0.0" lineStyle="Solid"/>
+			<rightPen lineWidth="0.25" lineStyle="Solid"/>
+		</box>
+	</style>
+	<style name="item" forecolor="#000000" hAlign="Left" vAlign="Top" markup="none" fontName="Courier New" fontSize="5" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false" isPdfEmbedded="false"/>
+	<parameter name="P_DADOS_COMPLEMENTARES_2" class="java.lang.String"/>
+	<parameter name="FMT_VALOR" class="java.text.DecimalFormat" isForPrompting="false">
+		<defaultValueExpression><![CDATA[new java.text.DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols.getInstance($P{REPORT_LOCALE}))]]></defaultValueExpression>
+	</parameter>
+	<parameter name="FMT_QTD" class="java.text.DecimalFormat" isForPrompting="false">
+		<defaultValueExpression><![CDATA[new java.text.DecimalFormat("#,##0.00##", java.text.DecimalFormatSymbols.getInstance($P{REPORT_LOCALE}))]]></defaultValueExpression>
+	</parameter>
+	<parameter name="FMT_ALIQ" class="java.text.DecimalFormat" isForPrompting="false">
+		<defaultValueExpression><![CDATA[new java.text.DecimalFormat("#,##0.00##", java.text.DecimalFormatSymbols.getInstance($P{REPORT_LOCALE}))]]></defaultValueExpression>
+	</parameter>
+	<queryString language="xPath">
+		<![CDATA[/nfeProc/NFe/infNFe/det]]>
+	</queryString>
+	<field name="Prod_Codigo" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/cProd]]></fieldDescription>
+	</field>
+	<field name="Prod_Descricao" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/xProd]]></fieldDescription>
+	</field>
+	<field name="Prod_NCM" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/NCM]]></fieldDescription>
+	</field>
+	<field name="Prod_CFOP" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/CFOP]]></fieldDescription>
+	</field>
+	<field name="Prod_Unidade" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/uCom]]></fieldDescription>
+	</field>
+	<field name="Prod_Quantidade" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/qCom]]></fieldDescription>
+	</field>
+	<field name="Prod_Valor" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vUnCom]]></fieldDescription>
+	</field>
+	<field name="Prod_Total" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vProd]]></fieldDescription>
+	</field>
+	<field name="Prod_CSOSN" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/ICMS/descendant::CSOSN]]></fieldDescription>
+	</field>
+	<field name="Prod_CST" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/ICMS/descendant::CST]]></fieldDescription>
+	</field>
+	<field name="Prod_BC" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/ICMS/descendant::vBC]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqICMS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/ICMS/descendant::pICMS]]></fieldDescription>
+	</field>
+	<field name="Prod_ValorICMS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/ICMS/descendant::vICMS]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqIPI" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IPI/IPITrib/pIPI]]></fieldDescription>
+	</field>
+	<field name="Prod_ValorIPI" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IPI/IPITrib/vIPI]]></fieldDescription>
+	</field>
+	<field name="infComplProduto" class="java.lang.String">
+		<fieldDescription><![CDATA[infAdProd]]></fieldDescription>
+	</field>
+	<field name="Prod_Orig" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/ICMS/descendant::orig]]></fieldDescription>
+	</field>
+	<field name="Prod_Trib_Unidade" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/uTrib]]></fieldDescription>
+	</field>
+	<field name="Prod_Trib_Quantidade" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/qTrib]]></fieldDescription>
+	</field>
+	<field name="Prod_Trib_Valor" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vUnTrib]]></fieldDescription>
+	</field>
+	<field name="Prod_BCIPI" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IPI/IPITrib/vBC]]></fieldDescription>
+	</field>
+	<field name="Prod_cClassTrib" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/cClassTrib]]></fieldDescription>
+	</field>
+	<field name="Prod_BCIBSCBS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/vBC]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqIBSUF" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSUF/pIBSUF]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqEfetIBSUF" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSUF/gRed/pAliqEfet]]></fieldDescription>
+	</field>
+	<field name="Prod_ValorIBSUF" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSUF/vIBSUF]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqIBSMun" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSMun/pIBSMun]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqEfetIBSMun" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSMun/gRed/pAliqEfet]]></fieldDescription>
+	</field>
+	<field name="Prod_ValorIBSMun" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gIBSMun/vIBSMun]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqCBS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gCBS/pCBS]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqEfetCBS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gCBS/gRed/pAliqEfet]]></fieldDescription>
+	</field>
+	<field name="Prod_ValorCBS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/gCBS/vCBS]]></fieldDescription>
+	</field>
+	<field name="Prod_BCIS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IS/vBCIS]]></fieldDescription>
+	</field>
+	<field name="Prod_AliqIS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IS/pIS]]></fieldDescription>
+	</field>
+	<field name="Prod_ValorIS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IS/vIS]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_qBC" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdRem/gMonoPadrao/qBCMono]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_adRem" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdRem/gMonoPadrao/adRemIBS]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_valor" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdRem/gMonoPadrao/vIBSMono]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_qBCReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdRem/gMonoReten/qBCMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_adRemReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdRem/gMonoReten/adRemIBSReten]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_vBC" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdValorem/gMonoPadrao/vBCMono]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_aliqUF" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdValorem/gMonoPadrao/pAliqMonoUF]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_valorUF" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdValorem/gMonoPadrao/vIBSMonoUF]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_aliqMun" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdValorem/gMonoPadrao/pAliqMonoMun]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_valorMun" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdValorem/gMonoPadrao/vIBSMonoMun]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_vBCReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdValorem/gMonoReten/vBCMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_aliqReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gIBSMonoAdValorem/gMonoReten/pAliqMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_valorReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/descendant::vIBSMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_IBS_valorRet" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/descendant::vIBSMonoRet]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_qBC" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdRem/gMonoPadrao/qBCMono]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_adRem" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdRem/gMonoPadrao/adRemCBS]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_valor" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/descendant::vCBSMono]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_vBC" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdValorem/gMonoPadrao/vBCMono]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_aliq" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdValorem/gMonoPadrao/pAliqMonoCBS]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_qBCReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdRem/gMonoReten/qBCMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_adRemReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdRem/gMonoReten/adRemCBSReten]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_vBCReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdValorem/gMonoReten/vBCMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_aliqReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/gCBSMonoAdValorem/gMonoReten/pAliqMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_valorReten" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/descendant::vCBSMonoReten]]></fieldDescription>
+	</field>
+	<field name="Mono_CBS_valorRet" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/descendant::vCBSMonoRet]]></fieldDescription>
+	</field>
+	<field name="Prod_AdRemIS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IS/adRemIS]]></fieldDescription>
+	</field>
+	<field name="Prod_UnTribIS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IS/uTrib]]></fieldDescription>
+	</field>
+	<field name="Prod_QtdTribIS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IS/qTrib]]></fieldDescription>
+	</field>
+	<variable name="TEM_MONO" class="java.lang.Boolean">
+		<variableExpression><![CDATA[Boolean.valueOf($F{Mono_IBS_adRem} != null || $F{Mono_IBS_aliqUF} != null || $F{Mono_IBS_aliqMun} != null || $F{Mono_IBS_valorReten} != null || $F{Mono_IBS_valorRet} != null || $F{Mono_CBS_adRem} != null || $F{Mono_CBS_aliq} != null || $F{Mono_CBS_valorReten} != null || $F{Mono_CBS_valorRet} != null)]]></variableExpression>
+	</variable>
+	<columnHeader>
+		<band height="24">
+			<staticText>
+				<reportElement style="campoPequeno" x="0" y="2" width="564" height="7"/>
+				<textElement>
+					<font fontName="Courier New" size="5" isBold="true" isItalic="false"/>
+				</textElement>
+				<text><![CDATA[DADOS DOS PRODUTOS / SERVIÇOS]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="0" y="11" width="135" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[DESCRIÇÃO DO PRODUTO / SERVIÇO]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="135" y="11" width="36" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[CST / CFOP]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="171" y="11" width="40" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[QTD / UN]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="211" y="11" width="46" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[VLR UNIT]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="257" y="11" width="48" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[VLR TOTAL]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="305" y="11" width="75" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[BASES DE CÁLCULO]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="380" y="11" width="75" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[ALÍQUOTAS]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="455" y="11" width="110" height="13"/>
+				<box>
+					<topPen lineWidth="0.25"/>
+					<leftPen lineWidth="0.25"/>
+					<bottomPen lineWidth="0.25"/>
+					<rightPen lineWidth="0.25"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[VALOR DOS TRIBUTOS]]></text>
+			</staticText>
+		</band>
+	</columnHeader>
+	<detail>
+		<band height="26">
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="0" y="1" width="135" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Left"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{Prod_Codigo} + " - " + $F{Prod_Descricao}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" positionType="Float" x="0" y="7" width="135" height="6" isRemoveLineWhenBlank="true"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Left"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{infComplProduto}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" positionType="Float" x="0" y="19" width="135" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Left"/>
+				<textFieldExpression class="java.lang.String"><![CDATA["[NCM " + $F{Prod_NCM} + "]" + ($F{Prod_cClassTrib} != null ? " [cClassTrib " + $F{Prod_cClassTrib} + "]" : "")]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="136" y="1" width="16" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[CST]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="135" y="1" width="36" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{Prod_CST} == null ? $F{Prod_CSOSN} : ($F{Prod_Orig} == null ? $F{Prod_CST} : $F{Prod_Orig}+$F{Prod_CST} )]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="136" y="7" width="16" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[CFOP]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="135" y="7" width="36" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{Prod_CFOP}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.####" isBlankWhenNull="true">
+				<reportElement style="item" x="171" y="1" width="40" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[Double.valueOf($F{Prod_Quantidade})]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="171" y="7" width="40" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Center"/>
+				<textFieldExpression class="java.lang.String"><![CDATA["[" + $F{Prod_Unidade} + "]"]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.####" isBlankWhenNull="true">
+				<reportElement style="item" x="171" y="13" width="40" height="6">
+					<printWhenExpression><![CDATA[$F{Prod_CFOP} != null && $F{Prod_CFOP}.startsWith("7")]]></printWhenExpression>
+				</reportElement>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_Trib_Quantidade} == null ? null : Double.valueOf($F{Prod_Trib_Quantidade})]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="171" y="19" width="40" height="6">
+					<printWhenExpression><![CDATA[$F{Prod_CFOP} != null && $F{Prod_CFOP}.startsWith("7")]]></printWhenExpression>
+				</reportElement>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Center"/>
+				<textFieldExpression class="java.lang.String"><![CDATA["[" + $F{Prod_Trib_Unidade} + "]"]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.00##" isBlankWhenNull="true">
+				<reportElement style="item" x="211" y="1" width="46" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[Double.valueOf($F{Prod_Valor})]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.00##" isBlankWhenNull="true">
+				<reportElement style="item" x="211" y="13" width="46" height="6">
+					<printWhenExpression><![CDATA[$F{Prod_CFOP} != null && $F{Prod_CFOP}.startsWith("7")]]></printWhenExpression>
+				</reportElement>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_Trib_Valor} == null ? null : Double.valueOf($F{Prod_Trib_Valor})]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="257" y="1" width="48" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[Double.valueOf($F{Prod_Total})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="306" y="1" width="74" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[ICMS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="305" y="1" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BC} == null ? 0.00 : Double.valueOf($F{Prod_BC})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="306" y="7" width="74" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IBS / CBS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="305" y="7" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BCIBSCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_BCIBSCBS})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="306" y="13" width="74" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="305" y="13" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BCIS} == null ? 0.00 : Double.valueOf($F{Prod_BCIS})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="306" y="19" width="74" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IPI]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="305" y="19" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BCIPI} == null ? 0.00 : Double.valueOf($F{Prod_BCIPI})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="381" y="1" width="41" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[ICMS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
+				<reportElement style="item" x="380" y="1" width="42" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqICMS} == null ? 0.00 : Double.valueOf($F{Prod_AliqICMS})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="381" y="7" width="41" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IBS UF]]></text>
+			</staticText>
+			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
+				<reportElement style="item" x="380" y="7" width="42" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqEfetIBSUF} != null ? Double.valueOf($F{Prod_AliqEfetIBSUF}) : ($F{Prod_AliqIBSUF} != null ? Double.valueOf($F{Prod_AliqIBSUF}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="381" y="13" width="41" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IBS MUN]]></text>
+			</staticText>
+			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
+				<reportElement style="item" x="380" y="13" width="42" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqEfetIBSMun} != null ? Double.valueOf($F{Prod_AliqEfetIBSMun}) : ($F{Prod_AliqIBSMun} != null ? Double.valueOf($F{Prod_AliqIBSMun}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="423" y="1" width="32" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[CBS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
+				<reportElement style="item" x="422" y="1" width="33" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqEfetCBS} != null ? Double.valueOf($F{Prod_AliqEfetCBS}) : ($F{Prod_AliqCBS} != null ? Double.valueOf($F{Prod_AliqCBS}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="423" y="7" width="32" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IPI]]></text>
+			</staticText>
+			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
+				<reportElement style="item" x="422" y="7" width="33" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqIPI} == null ? 0.00 : Double.valueOf($F{Prod_AliqIPI})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="423" y="13" width="32" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
+				<reportElement style="item" x="422" y="13" width="33" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqIS} == null ? 0.00 : Double.valueOf($F{Prod_AliqIS})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="456" y="1" width="56" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[ICMS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="455" y="1" width="57" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorICMS} == null ? 0.00 : Double.valueOf($F{Prod_ValorICMS})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="456" y="7" width="56" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IBS UF]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="455" y="7" width="57" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorIBSUF} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSUF})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="456" y="13" width="56" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IBS MUN]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="455" y="13" width="57" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorIBSMun} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSMun})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="513" y="1" width="52" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[CBS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="512" y="1" width="53" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorCBS})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="513" y="7" width="52" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IPI]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="512" y="7" width="53" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorIPI} == null ? 0.00 : Double.valueOf($F{Prod_ValorIPI})]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement style="item" x="513" y="13" width="52" height="6"/>
+				<textElement textAlignment="Left"/>
+				<text><![CDATA[IS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="item" x="512" y="13" width="53" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorIS} == null ? 0.00 : Double.valueOf($F{Prod_ValorIS})]]></textFieldExpression>
+			</textField>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="135" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="171" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="211" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="257" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="305" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="380" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="455" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="564" y="0" width="1" height="26"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement positionType="Float" x="0" y="25" width="565" height="1">
+					<printWhenExpression><![CDATA[Boolean.valueOf(!($V{TEM_MONO}.booleanValue() || $F{Prod_AdRemIS} != null))]]></printWhenExpression>
+				</reportElement>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+		</band>
+		<band height="8" splitType="Prevent">
+			<printWhenExpression><![CDATA[Boolean.valueOf($V{TEM_MONO}.booleanValue() || $F{Prod_AdRemIS} != null)]]></printWhenExpression>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="0" y="0" width="135" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Left"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[($V{TEM_MONO}.booleanValue() ? "Tributação monofásica do IBS/CBS\n" : "") + ($F{Prod_AdRemIS} != null ? "IS por unidade de medida" : "")]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="305" y="0" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Left"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Mono_IBS_adRem} != null ? "IBS qtd" + "\n" : "") +
+($F{Mono_IBS_aliqUF} != null ? "IBS BC" + "\n" : "") +
+($F{Mono_IBS_aliqMun} != null ? "" + "\n" : "") +
+($F{Mono_IBS_valorReten} != null ? ($F{Mono_IBS_adRemReten} != null ? "IBS qtd ret" : "IBS BC ret") + "\n" : "") +
+($F{Mono_IBS_valorRet} != null ? "" + "\n" : "") +
+($F{Mono_CBS_adRem} != null ? "CBS qtd" + "\n" : "") +
+($F{Mono_CBS_aliq} != null ? "CBS BC" + "\n" : "") +
+($F{Mono_CBS_valorReten} != null ? ($F{Mono_CBS_adRemReten} != null ? "CBS qtd ret" : "CBS BC ret") + "\n" : "") +
+($F{Mono_CBS_valorRet} != null ? "" + "\n" : "") +
+($F{Prod_AdRemIS} != null ? "IS qtd" + "\n" : "")]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="305" y="0" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Mono_IBS_adRem} != null ? ($F{Mono_IBS_qBC} == null ? "" : $P{FMT_QTD}.format(Double.valueOf($F{Mono_IBS_qBC}))) + "\n" : "") +
+($F{Mono_IBS_aliqUF} != null ? ($F{Mono_IBS_vBC} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_IBS_vBC}))) + "\n" : "") +
+($F{Mono_IBS_aliqMun} != null ? "" + "\n" : "") +
+($F{Mono_IBS_valorReten} != null ? ($F{Mono_IBS_adRemReten} != null ? ($F{Mono_IBS_qBCReten} == null ? "" : $P{FMT_QTD}.format(Double.valueOf($F{Mono_IBS_qBCReten}))) : ($F{Mono_IBS_vBCReten} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_IBS_vBCReten})))) + "\n" : "") +
+($F{Mono_IBS_valorRet} != null ? "" + "\n" : "") +
+($F{Mono_CBS_adRem} != null ? ($F{Mono_CBS_qBC} == null ? "" : $P{FMT_QTD}.format(Double.valueOf($F{Mono_CBS_qBC}))) + "\n" : "") +
+($F{Mono_CBS_aliq} != null ? ($F{Mono_CBS_vBC} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_CBS_vBC}))) + "\n" : "") +
+($F{Mono_CBS_valorReten} != null ? ($F{Mono_CBS_adRemReten} != null ? ($F{Mono_CBS_qBCReten} == null ? "" : $P{FMT_QTD}.format(Double.valueOf($F{Mono_CBS_qBCReten}))) : ($F{Mono_CBS_vBCReten} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_CBS_vBCReten})))) + "\n" : "") +
+($F{Mono_CBS_valorRet} != null ? "" + "\n" : "") +
+($F{Prod_AdRemIS} != null ? ($F{Prod_QtdTribIS} == null ? "" : $P{FMT_QTD}.format(Double.valueOf($F{Prod_QtdTribIS}))) + "\n" : "")]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="380" y="0" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Left"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Mono_IBS_adRem} != null ? "IBS" + "\n" : "") +
+($F{Mono_IBS_aliqUF} != null ? "IBS UF" + "\n" : "") +
+($F{Mono_IBS_aliqMun} != null ? "IBS MUN" + "\n" : "") +
+($F{Mono_IBS_valorReten} != null ? "IBS ret" + "\n" : "") +
+($F{Mono_IBS_valorRet} != null ? "" + "\n" : "") +
+($F{Mono_CBS_adRem} != null ? "CBS" + "\n" : "") +
+($F{Mono_CBS_aliq} != null ? "CBS" + "\n" : "") +
+($F{Mono_CBS_valorReten} != null ? "CBS ret" + "\n" : "") +
+($F{Mono_CBS_valorRet} != null ? "" + "\n" : "") +
+($F{Prod_AdRemIS} != null ? "IS" + "\n" : "")]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="380" y="0" width="75" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Mono_IBS_adRem} != null ? ($F{Mono_IBS_adRem} == null ? "" : "R$ " + $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_IBS_adRem})) + "/un") + "\n" : "") +
+($F{Mono_IBS_aliqUF} != null ? ($F{Mono_IBS_aliqUF} == null ? "" : $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_IBS_aliqUF})) + "%") + "\n" : "") +
+($F{Mono_IBS_aliqMun} != null ? ($F{Mono_IBS_aliqMun} == null ? "" : $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_IBS_aliqMun})) + "%") + "\n" : "") +
+($F{Mono_IBS_valorReten} != null ? ($F{Mono_IBS_adRemReten} != null ? ($F{Mono_IBS_adRemReten} == null ? "" : "R$ " + $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_IBS_adRemReten})) + "/un") : ($F{Mono_IBS_aliqReten} == null ? "" : $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_IBS_aliqReten})) + "%")) + "\n" : "") +
+($F{Mono_IBS_valorRet} != null ? "" + "\n" : "") +
+($F{Mono_CBS_adRem} != null ? ($F{Mono_CBS_adRem} == null ? "" : "R$ " + $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_CBS_adRem})) + "/un") + "\n" : "") +
+($F{Mono_CBS_aliq} != null ? ($F{Mono_CBS_aliq} == null ? "" : $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_CBS_aliq})) + "%") + "\n" : "") +
+($F{Mono_CBS_valorReten} != null ? ($F{Mono_CBS_adRemReten} != null ? ($F{Mono_CBS_adRemReten} == null ? "" : "R$ " + $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_CBS_adRemReten})) + "/un") : ($F{Mono_CBS_aliqReten} == null ? "" : $P{FMT_ALIQ}.format(Double.valueOf($F{Mono_CBS_aliqReten})) + "%")) + "\n" : "") +
+($F{Mono_CBS_valorRet} != null ? "" + "\n" : "") +
+($F{Prod_AdRemIS} != null ? "R$ " + $P{FMT_ALIQ}.format(Double.valueOf($F{Prod_AdRemIS})) + "/" + ($F{Prod_UnTribIS} == null ? "un" : $F{Prod_UnTribIS}) + "\n" : "")]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="455" y="0" width="110" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Left"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Mono_IBS_adRem} != null ? "IBS monofásico" + "\n" : "") +
+($F{Mono_IBS_aliqUF} != null ? "IBS UF monofásico" + "\n" : "") +
+($F{Mono_IBS_aliqMun} != null ? "IBS MUN monofásico" + "\n" : "") +
+($F{Mono_IBS_valorReten} != null ? "IBS mono. retenção" + "\n" : "") +
+($F{Mono_IBS_valorRet} != null ? "IBS mono. ret. anterior" + "\n" : "") +
+($F{Mono_CBS_adRem} != null ? "CBS monofásica" + "\n" : "") +
+($F{Mono_CBS_aliq} != null ? "CBS monofásica" + "\n" : "") +
+($F{Mono_CBS_valorReten} != null ? "CBS mono. retenção" + "\n" : "") +
+($F{Mono_CBS_valorRet} != null ? "CBS mono. ret. anterior" + "\n" : "") +
+($F{Prod_AdRemIS} != null ? "" + "\n" : "")]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="item" x="455" y="0" width="110" height="6"/>
+				<box leftPadding="1" rightPadding="1"/>
+				<textElement textAlignment="Right"/>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Mono_IBS_adRem} != null ? ($F{Mono_IBS_valor} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_IBS_valor}))) + "\n" : "") +
+($F{Mono_IBS_aliqUF} != null ? ($F{Mono_IBS_valorUF} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_IBS_valorUF}))) + "\n" : "") +
+($F{Mono_IBS_aliqMun} != null ? ($F{Mono_IBS_valorMun} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_IBS_valorMun}))) + "\n" : "") +
+($F{Mono_IBS_valorReten} != null ? ($F{Mono_IBS_valorReten} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_IBS_valorReten}))) + "\n" : "") +
+($F{Mono_IBS_valorRet} != null ? ($F{Mono_IBS_valorRet} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_IBS_valorRet}))) + "\n" : "") +
+($F{Mono_CBS_adRem} != null ? ($F{Mono_CBS_valor} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_CBS_valor}))) + "\n" : "") +
+($F{Mono_CBS_aliq} != null ? ($F{Mono_CBS_valor} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_CBS_valor}))) + "\n" : "") +
+($F{Mono_CBS_valorReten} != null ? ($F{Mono_CBS_valorReten} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_CBS_valorReten}))) + "\n" : "") +
+($F{Mono_CBS_valorRet} != null ? ($F{Mono_CBS_valorRet} == null ? "" : $P{FMT_VALOR}.format(Double.valueOf($F{Mono_CBS_valorRet}))) + "\n" : "") +
+($F{Prod_AdRemIS} != null ? "" + "\n" : "")]]></textFieldExpression>
+			</textField>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="135" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="171" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="211" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="257" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="305" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="380" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="455" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement stretchType="RelativeToBandHeight" x="564" y="0" width="1" height="8"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement positionType="FixRelativeToBottom" x="0" y="7" width="565" height="1"/>
+				<graphicElement>
+					<pen lineWidth="0.25" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+		</band>
+	</detail>
+	<summary>
+		<band height="22" splitType="Stretch">
+			<printWhenExpression><![CDATA[$P{P_DADOS_COMPLEMENTARES_2} != null]]></printWhenExpression>
+			<rectangle radius="3">
+				<reportElement style="borda" stretchType="RelativeToTallestObject" x="0" y="3" width="565" height="19" isPrintWhenDetailOverflows="true"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="1" y="3" width="362" height="6" isPrintWhenDetailOverflows="true"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[CONTINUAÇÃO - INFORMAÇÕES COMPLEMENTARES]]></text>
+			</staticText>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement style="dados" x="1" y="9" width="560" height="12">
+					<printWhenExpression><![CDATA[$P{P_DADOS_COMPLEMENTARES_2} != null]]></printWhenExpression>
+				</reportElement>
+				<box leftPadding="0"/>
+				<textElement verticalAlignment="Top">
+					<font fontName="Courier New" size="7" isItalic="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{P_DADOS_COMPLEMENTARES_2}]]></textFieldExpression>
+			</textField>
+		</band>
+	</summary>
+</jasperReport>
