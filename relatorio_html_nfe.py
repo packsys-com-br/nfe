@@ -910,6 +910,95 @@ XML, mas o layout precisa prever; <strong>facultativo</strong>: a NT deixa opcio
 </section>'''
 
 
+def html_banco(d, id_secao="banco"):
+    """O que ajustar no pacote Oracle que monta o XML da NF-e (banco_dados_nfe.py)."""
+    pill = {"incluir": "p-erro", "revisar": "p-aviso", "condicional": ""}
+    comp = d["comparacao"]
+    conta = {k: sum(1 for o in d["orientacoes"] if o["acao"] == k) for k in pill}
+    cards = [
+        ("Pacote que monta o XML", d["pacote"], "info", f'owner {d["owner"]}, PACKAGE BODY'),
+        ("Itens a incluir", str(conta["incluir"]), "aviso", "confira se o pacote já gera"),
+        ("Itens a revisar", str(conta["revisar"]), "aviso", "muda o cálculo"),
+        ("Tags novas no schema", str(len(comp["tags"])) if comp else "?", "info",
+         f'{comp["de"]} → {comp["para"]}' if comp else "schemas não comparados"),
+    ]
+    ex = d.get("exemplo")
+    com_xml = bool(ex) and not ex["erro"]
+    if com_xml:
+        origem = (f'Nota emitida em <strong>{esc(ex["emissao"])}</strong> ({esc(ex["ambiente"])}), '
+                  "a mais recente da pasta de testes.")
+    elif ex:
+        origem = f'XML da pasta de testes não lido: {esc(ex["erro"])}.'
+    else:
+        origem = "Nenhum XML analisado ainda."
+    # O navegador lê o arquivo escolhido na própria página (JS, "XML de exemplo") e refaz a coluna e o resultado
+    escolha = f'''<div class="xml-escolha">
+<label class="btn btn-sec no-print" for="xml-arquivo">📂 Escolher XML da NF-e…</label>
+<input class="no-print" type="file" id="xml-arquivo" accept=".xml,text/xml" multiple>
+<span class="sub-texto" id="xml-origem">{origem}</span></div>
+<div class="status" id="xml-resultado" hidden></div>
+<p class="sub-texto">Escolha uma nota recente para saber se o pacote precisa ser atualizado; se escolher várias, vale a de emissão
+mais recente. O arquivo é lido só neste navegador: nada é enviado nem gravado. “Não vem” em campo condicional é normal se os
+produtos da nota não têm essa tributação.</p>'''
+
+    def td_xml(o):
+        texto = o["no_xml"] or "—"
+        cor = "p-ok" if texto == "já vem" else "" if o["acao"] == "condicional" or texto == "—" else "p-aviso"
+        return td(f'<span class="pill {cor}" data-xml-tags="{esc(json.dumps(o["tags"]))}" data-xml-campo="{esc(o["campo"])}" '
+                  f'data-xml-acao="{esc(o["acao"])}">{esc(texto)}</span>')
+
+    linhas = ["<tr>" + td(f'<strong>{esc(o["campo"])}</strong><div class="pills"><span class="pill {pill[o["acao"]]}">{esc(o["acao"])}</span></div>')
+              + td_xml(o) + td(esc(o["onde"])) + td(esc(o["valor"]) + (f'<div class="sub-texto">{esc(o["obs"])}</div>' if o["obs"] else ""))
+              + td(esc(o["prazo"])) + td(esc(o["nt"])) + "</tr>" for o in d["orientacoes"]]
+    novas = '<p class="vazio">Não foi possível comparar os schemas das versões.</p>'
+    if comp:
+        lin = ["<tr>" + td(f'<strong>{esc(t["tag"])}</strong>') + td(f'<code>{esc(t["pai"])}</code>')
+               + td("obrigatória no grupo" if t["obrigatoria"] else "opcional") + td(esc(t["descricao"] or "—")) + "</tr>"
+               for t in comp["tags"]]
+        novas = (f'<p class="sub-texto">{esc(comp["de"])} ({esc(comp["pacote_de"])}) → {esc(comp["para"])} ({esc(comp["pacote_para"])}). '
+                 "Nem toda tag nova precisa ser gerada: muitas valem só para operações específicas, e "
+                 "“obrigatória no grupo” só se aplica quando o grupo é informado.</p>"
+                 + recolhe(len(lin), tabela(th("Tag") + th("Dentro de") + th("Ocorrência") + th("Descrição no schema"), lin), "Tags novas"))
+    def blocos_sql(blocos):
+        return "".join(
+            f'<p><strong>{esc(c["titulo"])}</strong>'
+            + (f' <button class="btn-copiar no-print" type="button" data-copiar="{esc(c["sql"])}" '
+               'title="Copiar o código">Copiar</button>' if c["sql"] else "") + "</p>"
+            + (f'<p class="sub-texto">{esc(c["nota"])}</p>' if c["nota"] else "")
+            + (f'<pre class="mono">{esc(c["sql"])}</pre>' if c["sql"] else "") for c in blocos)
+
+    aviso = f'<div class="status s-aviso">{esc(d["aviso"])}.</div>' if d["aviso"] else ""
+    gravado = f', e gravado em <code>{esc(d["xml_gravado_em"])}</code>' if d["xml_gravado_em"] else ""
+    codigo = ""
+    if d["codigo"]:
+        codigo = (f'<div class="sub"><h3>{esc(d["codigo_titulo"])}</h3>'
+                  f'<div class="status s-aviso">{esc(d["codigo_nota"])}</div>{blocos_sql(d["codigo"])}</div>')
+    return f'''{secao_abre(id_secao, d["titulo"])}
+<p class="nota">O XML da NF-e é montado no Oracle, em <strong>{esc(d["owner"])}.{esc(d["pacote"])}</strong>{gravado}; a biblioteca só o lê, assina e envia. Atualizar a biblioteca não basta: campo que o
+banco não gera não chega à SEFAZ nem ao DANFE. Isto é só orientação: o script não acessa o banco, então confira se o
+pacote já gera cada campo.</p>
+{aviso}
+{html_cards(cards)}
+<div class="sub"><h3>Campos a incluir ou revisar no pacote</h3>
+{escolha}
+{tabela(th("Campo") + th("No XML de exemplo") + th("Onde entra no XML") + th("Como calcular") + th("Prazo") + th("Nota Técnica"), linhas)}
+</div>
+{codigo}
+<div class="sub"><h3>Tags novas no schema da NF-e</h3>
+{novas}
+</div>
+<div class="sub"><h3>Passo a passo no banco</h3>
+<ul class="obs">
+  <li>Rode as consultas abaixo (só leitura) para localizar a procedure e o trecho que monta o XML.</li>
+  <li>Inclua os campos seguindo o padrão do próprio pacote e a posição indicada: ordem errada é rejeitada.</li>
+  <li>Compile e teste em homologação; confira o campo no XML gravado pelo banco e no DANFE.</li>
+  <li>Só depois leve para produção, em todos os owners que tenham cópia do pacote.</li>
+</ul>
+{blocos_sql(d["consultas"])}
+</div>
+</section>'''
+
+
 # ----------------------------------------------------------------- página completa
 CSS = r"""
 :root{--fundo:#f4f6f9;--card:#fff;--texto:#1d2733;--suave:#5b6878;--borda:#dde3ea;--azul:#1f5fbf;
@@ -980,6 +1069,9 @@ h3.mes.ano{font-size:16px;color:var(--azul);letter-spacing:.02em}
 .salvar-como{font-size:12px;color:var(--suave);margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .salvar-como code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--texto);background:#f3f5f8;border:1px solid var(--borda);border-radius:4px;padding:2px 6px;user-select:all;word-break:break-all}
 .btn-copiar{font:inherit;font-size:12px;font-weight:600;color:var(--azul);background:#fff;border:1px solid var(--azul);border-radius:6px;padding:2px 10px;cursor:pointer}
+.xml-escolha{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0}
+.xml-escolha input{position:absolute;opacity:0;width:1px;height:1px}
+.xml-escolha input:focus-visible~span{outline:2px solid var(--azul)}
 .btn-copiar.copiado{color:var(--ok);border-color:var(--ok)}
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .link-btn{font-size:12px;font-weight:600;border:1px solid var(--azul);border-radius:6px;padding:4px 10px;background:var(--azul);color:#fff}
@@ -1135,6 +1227,50 @@ JS = r"""
     });
   }));
 
+  // --- XML de exemplo (seção do banco): lê a NF-e escolhida e mostra o que o pacote já gera ---
+  const xmlArquivo = $('xml-arquivo');
+  if (xmlArquivo) {
+    const campos = Array.from(document.querySelectorAll('[data-xml-tags]')), res = $('xml-resultado');
+    const resultado = (classe, texto) => { res.className = 'status ' + classe; res.textContent = texto; res.hidden = false; };
+    const avaliar = () => {
+      if (campos.some(c => c.textContent === '—')) return;
+      const faltam = campos.filter(c => c.dataset.xmlAcao !== 'condicional' && c.textContent !== 'já vem').map(c => c.dataset.xmlCampo);
+      if (faltam.length) resultado('s-aviso', 'O pacote precisa ser atualizado para gerar: ' + faltam.join('; ') + '. Veja o prazo de cada campo na tabela.');
+      else resultado('s-ok', 'O pacote já gera todos os campos a incluir. O cálculo dos itens marcados como “revisar” ainda precisa ser conferido.');
+    };
+    const lerNota = async arq => {
+      const doc = new DOMParser().parseFromString(await arq.text(), 'text/xml');
+      const nota = doc.getElementsByTagNameNS('*', 'infNFe')[0];
+      if (!nota || doc.getElementsByTagName('parsererror').length) return null;
+      const valor = t => { const e = nota.getElementsByTagNameNS('*', t)[0]; return e ? e.textContent.trim() : ''; };
+      if (!valor('dhEmi')) return null;
+      const pares = new Set(Array.from(nota.getElementsByTagName('*'), e => e.parentNode.localName + '/' + e.localName));
+      return {arquivo: arq.name, emissao: valor('dhEmi'), ambiente: valor('tpAmb') === '1' ? 'produção' : 'homologação', pares};
+    };
+    xmlArquivo.addEventListener('change', async () => {
+      const arquivos = Array.from(xmlArquivo.files);
+      xmlArquivo.value = '';   // permite escolher de novo o mesmo arquivo
+      if (!arquivos.length) return;
+      const notas = (await Promise.all(arquivos.map(a => lerNota(a).catch(() => null)))).filter(Boolean);
+      if (!notas.length) {
+        resultado('s-erro', 'O arquivo escolhido não é um XML de NF-e válido. A coluna abaixo não foi alterada.');
+        return;
+      }
+      const nota = notas.reduce((a, b) => b.emissao > a.emissao ? b : a);
+      campos.forEach(c => {
+        const tags = JSON.parse(c.dataset.xmlTags), n = tags.filter(t => nota.pares.has(t.join('/'))).length;
+        c.textContent = n === tags.length ? 'já vem' : n ? 'parcial' : 'não vem';
+        c.className = 'pill ' + (n === tags.length ? 'p-ok' : c.dataset.xmlAcao === 'condicional' ? '' : 'p-aviso');
+      });
+      const ignorados = arquivos.length - notas.length;
+      $('xml-origem').textContent = 'Nota emitida em ' + nota.emissao.slice(0, 10).split('-').reverse().join('/') + ' (' + nota.ambiente
+        + '), do arquivo ' + nota.arquivo + (arquivos.length > 1 ? ', a mais recente de ' + notas.length + ' nota(s)' : '')
+        + (ignorados ? '; ' + ignorados + ' arquivo(s) ignorado(s) por não ser(em) NF-e' : '') + '.';
+      avaliar();
+    });
+    avaliar();
+  }
+
   // --- exportação para PDF (impressão do navegador -> "Salvar como PDF") ---
   const btTudo = $('pdf-tudo'), btFiltro = $('pdf-filtro');
   if (btTudo) btTudo.addEventListener('click', () => {
@@ -1204,6 +1340,7 @@ def main():
     ap.add_argument("--java", default="", help="JSON do java_servidores.py (os dois modos)")
     ap.add_argument("--maven", default="", help="JSON do maven_projetos.py (os dois modos)")
     ap.add_argument("--danfe", default="", help="JSON do danfe_layouts_nfe.py (os dois modos)")
+    ap.add_argument("--banco", default="", help="JSON do banco_dados_nfe.py (os dois modos)")
     ap.add_argument("--saida", required=True)
     ap.add_argument("--codigo-saida", type=int, default=0)
     ap.add_argument("--em-andamento", action="store_true",
@@ -1224,7 +1361,7 @@ def main():
     # Diferenças entre versões: no lugar da seção do log de mesmo título (ou no fim, se não houver)
     comparacoes = ler_diferencas(a.diferencas)
     substituir = {c["titulo"]: html_diferencas(c, f"diferencas-{i}") for i, c in enumerate(comparacoes)}
-    for arq, gerar in ((a.java, html_java), (a.maven, html_maven), (a.danfe, html_danfe)):
+    for arq, gerar in ((a.java, html_java), (a.maven, html_maven), (a.danfe, html_danfe), (a.banco, html_banco)):
         if arq and os.path.exists(arq):
             try:
                 with open(arq, encoding="utf-8") as f:

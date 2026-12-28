@@ -106,6 +106,11 @@
 #    branch nova de cada um (troca pelo modelo de danfe_modelo_nfe/, sem commit). Layout
 #    personalizado ou com alterações pendentes não é trocado. Com --cronograma, nada é alterado.
 #
+#    E o que ajustar no banco (ver banco_dados_nfe.py): o XML da NF-e é montado no pacote Oracle
+#    descrito em BANCO_CONFIG (arquivo local, fora do git). Lista os campos a incluir ou revisar por Nota Técnica, as tags novas
+#    do schema entre as versões e as consultas SQL para localizar o código. Só orientação: o script
+#    não acessa o banco. A coluna "No XML de exemplo" vem da NF-e mais recente de pasta_xml.
+#
 # 6. Gera um relatório HTML com tudo o que foi exibido e abre no navegador, com
 #    botões para exportar em PDF (ver relatorio_html_nfe.py). Abre já antes da primeira
 #    pergunta (ex.: "Deseja criar a branch...?") com o que foi levantado até ali, e a
@@ -177,6 +182,9 @@ SERVIDORES_JAVA_DIRS=(
 JAVA_GERADOR="${SCRIPT_DIR}/java_servidores.py"
 MAVEN_GERADOR="${SCRIPT_DIR}/maven_projetos.py"   # Maven da máquina, da biblioteca e dos projetos (show_maven_projetos)
 DANFE_GERADOR="${SCRIPT_DIR}/danfe_layouts_nfe.py"   # layouts do DANFE dos projetos x NTs (show_danfe_layouts)
+BANCO_GERADOR="${SCRIPT_DIR}/banco_dados_nfe.py"      # o que ajustar no banco (show_banco_dados)
+# Dados internos do banco (owner, pacote, código a incluir, pasta de XMLs). Fica FORA do git: os forks são públicos
+BANCO_CONFIG="${BANCO_CONFIG:-${PROJETOS_BASE_DIR}/banco_dados_nfe_local.json}"
 RELATORIO_ABRIR="${RELATORIO_ABRIR:-1}"         # 1 = abre o relatório no navegador
 
 # Preenchido durante a execução com os projetos efetivamente preparados
@@ -244,6 +252,7 @@ start_relatorio() {
     RELATORIO_JAVA="${RELATORIO_TMP}/java.json"
     RELATORIO_MAVEN="${RELATORIO_TMP}/maven.json"
     RELATORIO_DANFE="${RELATORIO_TMP}/danfe.json"
+    RELATORIO_BANCO="${RELATORIO_TMP}/banco.json"
     mkdir -p "${RELATORIO_DIR}"
     # Mesmo arquivo do início ao fim: a aba aberta antes das perguntas se atualiza sozinha
     RELATORIO_ARQUIVO="${RELATORIO_DIR}/relatorio_${MODO}_$(date +%Y%m%d_%H%M%S).html"
@@ -275,7 +284,7 @@ gerar_relatorio() {
     local OPCOES=()
     [[ "${FASE}" == "andamento" ]] && OPCOES+=(--em-andamento)
     rodar_python "${RELATORIO_GERADOR}" --modo "${MODO}" --log "${RELATORIO_LOG}" \
-        --json "${RELATORIO_JSON}" --diferencas "${RELATORIO_DIFERENCAS}" --java "${RELATORIO_JAVA}" --maven "${RELATORIO_MAVEN}" --danfe "${RELATORIO_DANFE}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
+        --json "${RELATORIO_JSON}" --diferencas "${RELATORIO_DIFERENCAS}" --java "${RELATORIO_JAVA}" --maven "${RELATORIO_MAVEN}" --danfe "${RELATORIO_DANFE}" --banco "${RELATORIO_BANCO}" --saida "${RELATORIO_ARQUIVO}" --codigo-saida "${RC}" \
         --estado-js "$(basename "${RELATORIO_ESTADO}")" --estado-id "${ID}" ${OPCOES[@]+"${OPCOES[@]}"} || return 1
     # Só depois do HTML pronto: a página aberta vê o estado novo e recarrega
     echo "window.__relatorioEstado = \"${ID}\";" > "${RELATORIO_ESTADO}"
@@ -1128,6 +1137,23 @@ show_danfe_layouts() {
     echo ""
 }
 
+show_banco_dados() {
+    # Orientações para o banco (pacote Oracle que monta o XML da NF-e): campos por Nota Técnica, tags novas
+    # do schema entre a versão da branch e a última (ou a anterior e a da branch, se já está na última) e
+    # consultas SQL. Não acessa o banco (ver banco_dados_nfe.py).
+    tem_python && [[ -f "${BANCO_GERADOR}" ]] || return 0
+    local OPCOES=() DE="${VERSAO_ATUAL:-}" PARA="${VERSAO_ULTIMA:-}"
+    if [[ -z "${PARA}" || "$(maior_versao "${DE}" "${PARA}")" == "${DE}" ]]; then
+        DE="${VERSAO_ANTERIOR:-}"
+        PARA="${VERSAO_ATUAL:-}"
+    fi
+    [[ -n "${DE}" && -n "${PARA}" ]] && OPCOES+=(--de "${DE}" --para "${PARA}")
+    rodar_python "${BANCO_GERADOR}" --config "${BANCO_CONFIG}" \
+        --json "${RELATORIO_BANCO:-}" ${OPCOES[@]+"${OPCOES[@]}"} || \
+        echo -e "  - ${COLOR_YELLOW}Não foi possível montar as orientações para o banco de dados.${COLOR_RESET}"
+    echo ""
+}
+
 show_cronograma_nts() {
     # Junta, em um só lugar, o que as páginas oficiais mostram separado. A saída vai do
     # mais antigo (em cima) para o mais recente (embaixo):
@@ -1551,11 +1577,12 @@ git fetch --tags ${UPSTREAM_REMOTE}
 echo "Busca concluída."
 echo ""
 
-# --- Diferenças entre a versão anterior e a atual, versões do Java, Maven e layouts do DANFE (nos dois modos) ---
+# --- Diferenças entre a versão anterior e a atual, versões do Java, Maven, layouts do DANFE e banco (nos dois modos) ---
 show_diferencas_versoes
 show_java_servidores
 show_maven_projetos
 show_danfe_layouts
+show_banco_dados
 
 # --- Cronograma da Reforma Tributária e Notas Técnicas ---
 # Só com --cronograma; a execução normal (sem argumentos) não faz esse levantamento
