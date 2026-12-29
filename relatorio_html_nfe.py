@@ -919,7 +919,19 @@ XML, mas o layout precisa prever; <strong>facultativo</strong>: a NT deixa opcio
 <div class="sub"><h3>Notas Técnicas de DANFE</h3>
 {tabela(th("Nota Técnica") + th("Publicação") + th("Prazo") + th("Assunto") + th("Situação"), lin_nt)}
 </div>
-{f'<div class="sub"><h3>Regras de cálculo a conferir manualmente</h3><ul class="obs">{regras}</ul></div>' if regras else ""}
+{f'<div class="sub"><h3>Regras de cálculo a conferir manualmente</h3><p class="sub-texto">Valem para os layouts que ainda não são o do modelo do script; o modelo já faz esses cálculos.</p><ul class="obs">{regras}</ul></div>' if regras else ""}
+<div class="sub"><h3>Por que um campo já inserido pode não aparecer no DANFE</h3>
+<p class="sub-texto">Campo inserido significa que o layout sabe imprimir o dado. Ele só sai no DANFE quando o XML da nota
+traz a informação (NT 2026.010, item 4.6).</p>
+<ul class="obs">
+<li><strong>Tributação monofásica do IBS/CBS</strong> (<code>gIBSCBSMono</code>): vale principalmente para combustíveis.
+Em notas de outros produtos, como impressora e nobreak, é normal que essas linhas nunca apareçam.</li>
+<li><strong>Imposto Seletivo por unidade</strong> (<code>adRemIS</code>) e <strong>ICMS monofásico</strong>: só aparecem quando informados no XML.</li>
+<li><strong>FCP e DIFAL</strong>: o quadro só aparece quando algum dos valores é maior que zero.</li>
+<li><strong>Valor total da nota</strong>: sem <code>vNFTot</code> no XML, sai o <code>vNF</code>.</li>
+<li><strong>Preço, frete, seguro, desconto e outras despesas com IBS, CBS e IS</strong>: o layout soma os tributos só quando
+<code>vNFTot</code> é maior que <code>vNF</code>. Sem <code>vNFTot</code>, os valores saem como estão no XML.</li>
+</ul></div>
 {"".join(blocos) or '<p class="vazio">Nenhum layout de DANFE encontrado.</p>'}
 </section>'''
 
