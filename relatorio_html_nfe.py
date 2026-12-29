@@ -236,8 +236,9 @@ def html_conteudo(linhas):
     return "\n".join(out)
 
 
-def html_secoes_log(linhas, id_base, substituir=None):
-    """substituir: {título da seção: HTML pronto}, que entra no lugar da seção vinda do log."""
+def html_secoes_log(linhas, id_base, substituir=None, por_ultimo=None):
+    """substituir: {título da seção: HTML pronto}, que entra no lugar da seção vinda do log.
+    por_ultimo: idem, mas depois de todas as outras seções, na ordem do dicionário."""
     out = []
     atual = None
     substituir = substituir or {}
@@ -247,6 +248,11 @@ def html_secoes_log(linhas, id_base, substituir=None):
                 out.append("</section>")
                 atual = None
             out.append(substituir.pop(titulo))
+            continue
+        if nivel == 2 and titulo in (por_ultimo or {}):
+            if atual is not None:
+                out.append("</section>")
+                atual = None
             continue
         corpo = html_conteudo(conteudo) or '<p class="vazio">(sem informações)</p>'
         if nivel == 2:
@@ -262,6 +268,7 @@ def html_secoes_log(linhas, id_base, substituir=None):
             out.append(f'<div class="sub"><h3>{linkify(titulo)}</h3>{corpo}</div>')
     if atual is not None:
         out.append("</section>")
+    out += (por_ultimo or {}).values()
     return "\n".join(out)
 
 
@@ -1389,12 +1396,13 @@ def main():
     # Diferenças entre versões: no lugar da seção do log de mesmo título (ou no fim, se não houver)
     comparacoes = ler_diferencas(a.diferencas)
     substituir = {c["titulo"]: html_diferencas(c, f"diferencas-{i}") for i, c in enumerate(comparacoes)}
+    por_ultimo = {}   # Java, Maven, DANFE e banco: depois das verificações de versão, fork e branch
     for arq, gerar in ((a.java, html_java), (a.maven, html_maven), (a.danfe, html_danfe), (a.banco, html_banco)):
         if arq and os.path.exists(arq):
             try:
                 with open(arq, encoding="utf-8") as f:
                     dados_secao = json.load(f)
-                substituir[dados_secao["titulo"]] = gerar(dados_secao)
+                por_ultimo[dados_secao["titulo"]] = gerar(dados_secao)
             except (OSError, ValueError, KeyError):
                 pass
 
@@ -1403,15 +1411,15 @@ def main():
     if a.modo == "cronograma":
         titulo = "Cronograma da Reforma Tributária e Notas Técnicas"
         if dados:
-            conteudo = html_cronograma(dados) + "\n".join(substituir.values())
+            conteudo = html_cronograma(dados) + "\n".join([*substituir.values(), *por_ultimo.values()])
         else:
             conteudo = ('<div class="status s-aviso">Os dados estruturados do cronograma não foram gerados; '
                         'abaixo, a saída do terminal organizada por seção.</div>'
-                        + html_secoes_log(linhas, "secao", substituir) + "\n".join(substituir.values()))
+                        + html_secoes_log(linhas, "secao", substituir, por_ultimo) + "\n".join(substituir.values()))
         botao_filtro = '<button class="btn btn-claro" id="pdf-filtro" title="Exporta só o que está visível com os filtros atuais">⬇ PDF do filtro atual</button>' if dados else ""
     else:
         titulo = "Sincronização do fork Fincatto NF-e"
-        conteudo = (html_cards(resumo_sincronizacao(linhas)) + html_secoes_log(linhas, "secao", substituir)
+        conteudo = (html_cards(resumo_sincronizacao(linhas)) + html_secoes_log(linhas, "secao", substituir, por_ultimo)
                     + "\n".join(substituir.values()))
         botao_filtro = ""
 
