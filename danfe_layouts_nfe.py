@@ -22,7 +22,7 @@ pendente no git e projeto com a mesma versão do JasperReports do modelo. Senão
 
 NT NOVA (ou versão nova): leia o PDF e inclua ou atualize a entrada em REGRAS, inclusive "versao"; depois
 atualize os arquivos de danfe_modelo_nfe/ (jrxml e jasper compilado no Java 8 com o JasperReports de
-JASPER_MODELO) e inclua em MODELOS_CONHECIDOS o md5 dos jrxml que eles substituem. As regras
+JASPER_MODELO) e inclua em MODELOS_CONHECIDOS o md5 dos jrxml novos e dos que eles substituem. As regras
 não são extraídas do PDF automaticamente. NT que muda o DANFE sem citar "DANFE" no assunto do portal não é
 detectada.
 """
@@ -131,12 +131,15 @@ MODELOS_CONHECIDOS = {
     "danfe": {"b567bd673cf1fd6e7ff37be9f091772b",         # layout antigo (web-service-nfe, bwWeb-git)
               "4f48333460a89f9a6cb557437f4a8088",         # o mesmo, com acentos corrompidos (bwWeb_aws-cat-git)
               "2518a373261624b8eff5598631caaa72",         # NT 2026.010, novembro/2026 (bwWeb_aws-git)
-              "da520517ea26b3ea0c4f56134bc98439"},        # NT 2026.010, dezembro/2026 (ipack-git)
+              "da520517ea26b3ea0c4f56134bc98439",         # NT 2026.010, dezembro/2026 (ipack-git)
+              "264c3641fe14cc15f58f184284063077"},        # modelo atual
     "danfe_itens": {"9c5141fbfe3a5cf790b2a5af076889e6",   # layout antigo (bwWeb-git)
                     "7b2230bc936d8a821bf7914a5adb2f0b",   # o mesmo, com acentos corrompidos (bwWeb_aws-cat-git)
                     "78a9524387154f3f392ccbdedcb50eca",   # layout antigo (web-service-nfe)
                     "fd71e3ecbb47409e37c63cf300a09d5d",   # NT 2026.010, novembro/2026 (bwWeb_aws-git)
-                    "01bea2d24631187b8eead5eb1cfbe7e8"},  # NT 2026.010, novembro/2026 (ipack-git)
+                    "01bea2d24631187b8eead5eb1cfbe7e8",   # NT 2026.010, novembro/2026 (ipack-git)
+                    "42ed78b7ce9236e49f6694c136c18b11",   # 28/12/2026, sem os pontinhos nas colunas de tributos
+                    "7c1449a5a476c62222987e3c5c13080e"},  # modelo atual
 }
 
 IGNORAR = {"target", "node_modules", "build", "dist", "out", ".git", ".idea", ".svn"}
@@ -293,9 +296,11 @@ def analisar(nome, arqs):
     for regra in REGRAS:
         if nome.lower() not in regra["campos"]:
             continue
-        faltas, exigidos = [], regra["campos"][nome.lower()]
+        faltas, inseridos, exigidos = [], [], regra["campos"][nome.lower()]
         for tipo, item, rotulo, caminhos in exigidos:
-            if any(atende(c, x) for c in caminhos for x in usados.values()):
+            presente = next((c for c in caminhos if any(atende(c, x) for x in usados.values())), None)
+            if presente:
+                inseridos.append({"item": item, "campo": rotulo, "tag": presente})
                 continue
             declarado = any(atende(c, x) for c in caminhos for x in campos.values())
             faltas.append({"tipo": tipo, "item": item, "campo": rotulo, "tag": caminhos[0],
@@ -303,7 +308,7 @@ def analisar(nome, arqs):
         conferir = [{"item": i, "aviso": av} for arq, i, c, av in regra["conferir"]
                     if arq == nome.lower() and any(atende(c, x) for x in usados.values())]
         r["nts"].append({"numero": regra["numero"], "versao": fmt_versao(regra["versao"]),
-                         "exigidos": len(exigidos), "faltas": faltas, "conferir": conferir})
+                         "exigidos": len(exigidos), "faltas": faltas, "inseridos": inseridos, "conferir": conferir})
     if not r["jasper"]:
         r["jasper_cor"], r["jasper_situacao"] = "aviso", "não existe: compilar o jrxml"
     else:
@@ -325,6 +330,25 @@ def analisar(nome, arqs):
 def falta_campo(a):
     """Falta campo obrigatório ou condicional no .jrxml?"""
     return any(f["tipo"] != "facultativo" for n in a["nts"] for f in n["faltas"])
+
+
+def md5_arquivo(caminho):
+    with open(caminho, "rb") as f:
+        return hashlib.md5(f.read()).hexdigest()
+
+
+def precisa_trocar(arquivos):
+    """Falta campo exigido por NT ou o layout é uma versão conhecida mais antiga que a do modelo?"""
+    for a in arquivos:
+        conhecidos = MODELOS_CONHECIDOS.get(a["nome"].lower())
+        modelo = os.path.join(MODELO_DIR, a["nome"].lower() + ".jrxml")
+        if falta_campo(a):
+            return True
+        if conhecidos and a["jrxml"] and os.path.isfile(modelo):
+            atual = md5_arquivo(a["jrxml"])
+            if atual in conhecidos and atual != md5_arquivo(modelo):
+                return True
+    return False
 
 
 def versoes_jasper(raiz):
@@ -352,9 +376,8 @@ def motivo_manual(raiz, pasta, arquivos):
         a = por_nome.get(nome)
         if not a or not a["jrxml"] or not a["jasper"]:
             return f"{nome}.jrxml ou {nome}.jasper não existe no projeto"
-        with open(a["jrxml"], "rb") as f:
-            if hashlib.md5(f.read()).hexdigest() not in MODELOS_CONHECIDOS[nome] and falta_campo(a):
-                return f"{nome}.jrxml foi personalizado (não é uma versão conhecida)"
+        if md5_arquivo(a["jrxml"]) not in MODELOS_CONHECIDOS[nome]:
+            return f"{nome}.jrxml foi personalizado (não é uma versão conhecida)"
     versoes = versoes_jasper(raiz)
     if versoes != {JASPER_MODELO}:
         return f"usa JasperReports {', '.join(sorted(versoes)) or '?'}; o modelo é da {JASPER_MODELO}"
@@ -378,8 +401,8 @@ def aplicar(raiz):
     for pasta, arqs in sorted(grupos.items()):
         rel = os.path.relpath(pasta, raiz)
         arquivos = [analisar(n, e) for n, e in sorted(arqs.items())]
-        if not any(falta_campo(a) for a in arquivos):
-            print(f"  - {VERDE}Layouts do DANFE já atendem às NTs mapeadas: nada a alterar ({rel}).{RESET}")
+        if not precisa_trocar(arquivos):
+            print(f"  - {VERDE}Layouts do DANFE já atendem às NTs mapeadas e estão na versão do modelo: nada a alterar ({rel}).{RESET}")
             continue
         motivo = motivo_manual(raiz, pasta, arquivos)
         if motivo:
@@ -454,7 +477,7 @@ def main():
             arquivos = [analisar(n, e) for n, e in sorted(arqs.items())]
             for x in arquivos:
                 x["cor"], x["situacao"] = resumo_arquivo(x)
-            alterar = any(falta_campo(x) for x in arquivos)
+            alterar = precisa_trocar(arquivos)
             motivo = motivo_manual(raiz, pasta, arquivos) if alterar else ""
             if alterar and not motivo and os.path.dirname(raiz) != base:
                 motivo = "não aparece no menu do script, que só lista projetos direto na pasta base"

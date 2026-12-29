@@ -22,6 +22,9 @@
 	</style>
 	<style name="item" forecolor="#000000" hAlign="Left" vAlign="Top" markup="none" fontName="Courier New" fontSize="5" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false" isPdfEmbedded="false"/>
 	<parameter name="P_DADOS_COMPLEMENTARES_2" class="java.lang.String"/>
+	<parameter name="PONTOS" class="java.lang.String" isForPrompting="false">
+		<defaultValueExpression><![CDATA["............................................................"]]></defaultValueExpression>
+	</parameter>
 	<parameter name="FMT_VALOR" class="java.text.DecimalFormat" isForPrompting="false">
 		<defaultValueExpression><![CDATA[new java.text.DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols.getInstance($P{REPORT_LOCALE}))]]></defaultValueExpression>
 	</parameter>
@@ -432,10 +435,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[Double.valueOf($F{Prod_Total})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="306" y="1" width="74" height="6"/>
+				<reportElement style="item" x="306" y="1" width="74" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[ICMS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="319" y="1" width="61" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((60.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_BC} == null ? 0.00 : Double.valueOf($F{Prod_BC})).length() + $P{FMT_VALOR}.format($F{Prod_BC} == null ? 0.00 : Double.valueOf($F{Prod_BC})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement style="item" x="305" y="1" width="75" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -443,10 +453,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BC} == null ? 0.00 : Double.valueOf($F{Prod_BC})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="306" y="7" width="74" height="6"/>
+				<reportElement style="item" x="306" y="7" width="74" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IBS / CBS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="329" y="7" width="51" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[(Object) ($F{Prod_BCIBSCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_BCIBSCBS})) == null ? null : $P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((50.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_BCIBSCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_BCIBSCBS})).length() + $P{FMT_VALOR}.format($F{Prod_BCIBSCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_BCIBSCBS})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement style="item" x="305" y="7" width="75" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -454,10 +471,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BCIBSCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_BCIBSCBS})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="306" y="13" width="74" height="6"/>
+				<reportElement style="item" x="306" y="13" width="74" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="311" y="13" width="69" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((68.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_BCIS} == null ? 0.00 : Double.valueOf($F{Prod_BCIS})).length() + $P{FMT_VALOR}.format($F{Prod_BCIS} == null ? 0.00 : Double.valueOf($F{Prod_BCIS})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement style="item" x="305" y="13" width="75" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -465,10 +489,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BCIS} == null ? 0.00 : Double.valueOf($F{Prod_BCIS})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="306" y="19" width="74" height="6"/>
+				<reportElement style="item" x="306" y="19" width="74" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IPI]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="313" y="19" width="67" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((66.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_BCIPI} == null ? 0.00 : Double.valueOf($F{Prod_BCIPI})).length() + $P{FMT_VALOR}.format($F{Prod_BCIPI} == null ? 0.00 : Double.valueOf($F{Prod_BCIPI})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement style="item" x="305" y="19" width="75" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -476,43 +507,86 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_BCIPI} == null ? 0.00 : Double.valueOf($F{Prod_BCIPI})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="381" y="1" width="41" height="6"/>
+				<reportElement style="item" x="381" y="1" width="41" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[ICMS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="394" y="1" width="28" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((21.9 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_AliqICMS} == null ? 0.00 : Double.valueOf($F{Prod_AliqICMS})).length() + $P{FMT_VALOR}.format($F{Prod_AliqICMS} == null ? 0.00 : Double.valueOf($F{Prod_AliqICMS})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
-				<reportElement style="item" x="380" y="1" width="42" height="6"/>
+				<reportElement style="item" x="380" y="1" width="41" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqICMS} == null ? 0.00 : Double.valueOf($F{Prod_AliqICMS})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="381" y="7" width="41" height="6"/>
+				<reportElement style="item" x="420" y="1" width="4" height="6"/>
+				<textElement textAlignment="Center"/>
+				<text><![CDATA[/]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="item" x="381" y="7" width="41" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IBS UF]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="398" y="7" width="24" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[(Object) ($F{Prod_AliqEfetIBSUF} != null ? Double.valueOf($F{Prod_AliqEfetIBSUF}) : ($F{Prod_AliqIBSUF} != null ? Double.valueOf($F{Prod_AliqIBSUF}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))) == null ? null : $P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((17.9 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_AliqEfetIBSUF} != null ? Double.valueOf($F{Prod_AliqEfetIBSUF}) : ($F{Prod_AliqIBSUF} != null ? Double.valueOf($F{Prod_AliqIBSUF}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))).length() + $P{FMT_VALOR}.format($F{Prod_AliqEfetIBSUF} != null ? Double.valueOf($F{Prod_AliqEfetIBSUF}) : ($F{Prod_AliqIBSUF} != null ? Double.valueOf($F{Prod_AliqIBSUF}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
-				<reportElement style="item" x="380" y="7" width="42" height="6"/>
+				<reportElement style="item" x="380" y="7" width="41" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqEfetIBSUF} != null ? Double.valueOf($F{Prod_AliqEfetIBSUF}) : ($F{Prod_AliqIBSUF} != null ? Double.valueOf($F{Prod_AliqIBSUF}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="381" y="13" width="41" height="6"/>
+				<reportElement style="item" x="420" y="7" width="4" height="6"/>
+				<textElement textAlignment="Center"/>
+				<text><![CDATA[/]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="item" x="381" y="13" width="41" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IBS MUN]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="402" y="13" width="20" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[(Object) ($F{Prod_AliqEfetIBSMun} != null ? Double.valueOf($F{Prod_AliqEfetIBSMun}) : ($F{Prod_AliqIBSMun} != null ? Double.valueOf($F{Prod_AliqIBSMun}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))) == null ? null : $P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((14.0 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_AliqEfetIBSMun} != null ? Double.valueOf($F{Prod_AliqEfetIBSMun}) : ($F{Prod_AliqIBSMun} != null ? Double.valueOf($F{Prod_AliqIBSMun}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))).length() + $P{FMT_VALOR}.format($F{Prod_AliqEfetIBSMun} != null ? Double.valueOf($F{Prod_AliqEfetIBSMun}) : ($F{Prod_AliqIBSMun} != null ? Double.valueOf($F{Prod_AliqIBSMun}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
-				<reportElement style="item" x="380" y="13" width="42" height="6"/>
+				<reportElement style="item" x="380" y="13" width="41" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqEfetIBSMun} != null ? Double.valueOf($F{Prod_AliqEfetIBSMun}) : ($F{Prod_AliqIBSMun} != null ? Double.valueOf($F{Prod_AliqIBSMun}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="423" y="1" width="32" height="6"/>
+				<reportElement style="item" x="420" y="13" width="4" height="6"/>
+				<textElement textAlignment="Center"/>
+				<text><![CDATA[/]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="item" x="424" y="1" width="31" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[CBS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="435" y="1" width="20" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[(Object) ($F{Prod_AliqEfetCBS} != null ? Double.valueOf($F{Prod_AliqEfetCBS}) : ($F{Prod_AliqCBS} != null ? Double.valueOf($F{Prod_AliqCBS}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))) == null ? null : $P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((15.0 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_AliqEfetCBS} != null ? Double.valueOf($F{Prod_AliqEfetCBS}) : ($F{Prod_AliqCBS} != null ? Double.valueOf($F{Prod_AliqCBS}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))).length() + $P{FMT_VALOR}.format($F{Prod_AliqEfetCBS} != null ? Double.valueOf($F{Prod_AliqEfetCBS}) : ($F{Prod_AliqCBS} != null ? Double.valueOf($F{Prod_AliqCBS}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
 				<reportElement style="item" x="422" y="1" width="33" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -520,10 +594,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqEfetCBS} != null ? Double.valueOf($F{Prod_AliqEfetCBS}) : ($F{Prod_AliqCBS} != null ? Double.valueOf($F{Prod_AliqCBS}) : ($V{TEM_MONO}.booleanValue() ? null : 0.00))]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="423" y="7" width="32" height="6"/>
+				<reportElement style="item" x="424" y="7" width="31" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IPI]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="431" y="7" width="24" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((18.9 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_AliqIPI} == null ? 0.00 : Double.valueOf($F{Prod_AliqIPI})).length() + $P{FMT_VALOR}.format($F{Prod_AliqIPI} == null ? 0.00 : Double.valueOf($F{Prod_AliqIPI})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
 				<reportElement style="item" x="422" y="7" width="33" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -531,10 +612,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqIPI} == null ? 0.00 : Double.valueOf($F{Prod_AliqIPI})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="423" y="13" width="32" height="6"/>
+				<reportElement style="item" x="424" y="13" width="31" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="429" y="13" width="26" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((20.9 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_AliqIS} == null ? 0.00 : Double.valueOf($F{Prod_AliqIS})).length() + $P{FMT_VALOR}.format($F{Prod_AliqIS} == null ? 0.00 : Double.valueOf($F{Prod_AliqIS})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
 				<reportElement style="item" x="422" y="13" width="33" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -542,43 +630,86 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_AliqIS} == null ? 0.00 : Double.valueOf($F{Prod_AliqIS})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="456" y="1" width="56" height="6"/>
+				<reportElement style="item" x="456" y="1" width="56" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[ICMS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="469" y="1" width="43" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((40.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_ValorICMS} == null ? 0.00 : Double.valueOf($F{Prod_ValorICMS})).length() + $P{FMT_VALOR}.format($F{Prod_ValorICMS} == null ? 0.00 : Double.valueOf($F{Prod_ValorICMS})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
-				<reportElement style="item" x="455" y="1" width="57" height="6"/>
+				<reportElement style="item" x="455" y="1" width="55" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorICMS} == null ? 0.00 : Double.valueOf($F{Prod_ValorICMS})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="456" y="7" width="56" height="6"/>
+				<reportElement style="item" x="509" y="1" width="4" height="6"/>
+				<textElement textAlignment="Center"/>
+				<text><![CDATA[/]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="item" x="456" y="7" width="56" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IBS UF]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="473" y="7" width="39" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[(Object) ($F{Prod_ValorIBSUF} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSUF})) == null ? null : $P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((36.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_ValorIBSUF} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSUF})).length() + $P{FMT_VALOR}.format($F{Prod_ValorIBSUF} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSUF})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
-				<reportElement style="item" x="455" y="7" width="57" height="6"/>
+				<reportElement style="item" x="455" y="7" width="55" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorIBSUF} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSUF})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="456" y="13" width="56" height="6"/>
+				<reportElement style="item" x="509" y="7" width="4" height="6"/>
+				<textElement textAlignment="Center"/>
+				<text><![CDATA[/]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="item" x="456" y="13" width="56" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IBS MUN]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="477" y="13" width="35" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[(Object) ($F{Prod_ValorIBSMun} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSMun})) == null ? null : $P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((32.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_ValorIBSMun} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSMun})).length() + $P{FMT_VALOR}.format($F{Prod_ValorIBSMun} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSMun})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
-				<reportElement style="item" x="455" y="13" width="57" height="6"/>
+				<reportElement style="item" x="455" y="13" width="55" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorIBSMun} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorIBSMun})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="513" y="1" width="52" height="6"/>
+				<reportElement style="item" x="509" y="13" width="4" height="6"/>
+				<textElement textAlignment="Center"/>
+				<text><![CDATA[/]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="item" x="513" y="1" width="52" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[CBS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="524" y="1" width="41" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[(Object) ($F{Prod_ValorCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorCBS})) == null ? null : $P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((40.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_ValorCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorCBS})).length() + $P{FMT_VALOR}.format($F{Prod_ValorCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorCBS})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement style="item" x="512" y="1" width="53" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -586,10 +717,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorCBS} == null ? ($V{TEM_MONO}.booleanValue() ? null : 0.00) : Double.valueOf($F{Prod_ValorCBS})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="513" y="7" width="52" height="6"/>
+				<reportElement style="item" x="513" y="7" width="52" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IPI]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="520" y="7" width="45" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((44.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_ValorIPI} == null ? 0.00 : Double.valueOf($F{Prod_ValorIPI})).length() + $P{FMT_VALOR}.format($F{Prod_ValorIPI} == null ? 0.00 : Double.valueOf($F{Prod_ValorIPI})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement style="item" x="512" y="7" width="53" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -597,10 +735,17 @@
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{Prod_ValorIPI} == null ? 0.00 : Double.valueOf($F{Prod_ValorIPI})]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement style="item" x="513" y="13" width="52" height="6"/>
+				<reportElement style="item" x="513" y="13" width="52" height="6" forecolor="#666666"/>
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[IS]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="518" y="13" width="47" height="6" forecolor="#666666"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{PONTOS}.substring(0, Math.max(0, Math.min($P{PONTOS}.length(), (int) ((46.4 - 1.39 * ($P{FMT_VALOR}.format($F{Prod_ValorIS} == null ? 0.00 : Double.valueOf($F{Prod_ValorIS})).length() + $P{FMT_VALOR}.format($F{Prod_ValorIS} == null ? 0.00 : Double.valueOf($F{Prod_ValorIS})).replaceAll("[^0-9]", "").length())) / 1.39))))]]></textFieldExpression>
+			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement style="item" x="512" y="13" width="53" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>

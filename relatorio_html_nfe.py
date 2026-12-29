@@ -870,6 +870,13 @@ def html_danfe(d, id_secao="danfe"):
                       + td(esc(n["prazo"])) + td(esc(n["assunto"])) + td(pill(n["cor"], n["situacao"])) + "</tr>")
     regras = "".join(f'<li>NT {esc(n["numero"])}, item {esc(c["item"])}, <code>{esc(c["arquivo"])}.jrxml</code>: '
                      f'{esc(c["aviso"])}.</li>' for n in d["nts"] for c in n["conferir"])
+    links = {n["numero"]: n["link"] for n in d["nts"] if n["link"]}
+
+    def link_nt(n):
+        """NT com link para baixar o PDF; só o texto quando o portal não respondeu."""
+        nome, link = f'NT {esc(n["numero"])}', links.get(n["numero"])
+        return f'<a href="{esc(link)}" target="_blank" rel="noopener">⬇ {nome} (PDF)</a>' if link else nome
+
     blocos = []
     for p in d["projetos"]:
         linhas = []
@@ -881,8 +888,15 @@ def html_danfe(d, id_secao="danfe"):
                 + (" · declarado, mas não impresso" if f["declarado"] else "") + "</span></div>" for n, f in faltas)
             if len(faltas) > 4:
                 itens = f'<details><summary>{len(faltas)} campos</summary>{itens}</details>'
+            inseridos = [(n, f) for n in x["nts"] for f in n["inseridos"]]
+            prontos = "".join(
+                f'<div class="campo-nt"><div>{esc(f["campo"])} <code>{esc(f["tag"])}</code></div>'
+                f'<div class="sub-texto">{link_nt(n)}, item {esc(f["item"])}</div></div>' for n, f in inseridos)
+            if len(inseridos) > 4:
+                prontos = f'<details open><summary>{len(inseridos)} campos</summary>{prontos}</details>'
             linhas.append("<tr>" + td(f'<strong>{esc(x["nome"])}.jrxml</strong>') + td(pill(x["cor"], x["situacao"]))
                           + td(itens or '<span class="sub-texto">—</span>')
+                          + td(prontos or '<span class="sub-texto">—</span>')
                           + td("—" if x["erro"] else pill(x["jasper_cor"], x["jasper_situacao"])) + "</tr>")
         aplicacao = ""
         if p["alterar"]:
@@ -893,7 +907,7 @@ def html_danfe(d, id_secao="danfe"):
         blocos.append(f'''<div class="sub"><h3>Projeto {esc(p["nome"])}</h3>
 <p class="sub-texto"><code>{esc(p["pasta"])}</code> · {"branch " + esc(p["branch"]) if p["git"] else "cópia sem git (só informação)"}</p>
 {aplicacao}
-{tabela(th("Arquivo") + th("Situação") + th("Campos que faltam no jrxml") + th(".jasper"), linhas)}
+{tabela(th("Arquivo") + th("Situação") + th("Campos que faltam no jrxml") + th("Campos já inseridos") + th(".jasper"), linhas)}
 </div>''')
     return f'''{secao_abre(id_secao, d["titulo"])}
 <p class="nota">Campos exigidos pelas Notas Técnicas de DANFE comparados com os que cada .jrxml imprime. Os
@@ -1091,6 +1105,8 @@ th.ord[data-ordem="desc"]::after{content:"▼";opacity:1;color:var(--azul)}
 th.ord[data-ordem]{color:var(--azul)}
 .tabela.lista td.nw:first-child a{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .sub-texto{font-size:12px;color:var(--suave)}
+.campo-nt{padding:6px 0;border-bottom:1px solid var(--borda)}
+.campo-nt:last-child{border-bottom:0}
 .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:4px;padding:1px 8px;border-left:0}
 .obs{margin:0;padding-left:20px;color:var(--suave)}
 details summary{cursor:pointer;color:var(--azul);font-weight:600}

@@ -564,7 +564,7 @@ def main():
         conclusoes.append({"cor": cor_c, "texto": texto, "proxima": proxima,
                            "downloads": downloads_maven(ult3 or md) if not depois["atende"] else []})
     if versoes and not any(c["proxima"] for c in conclusoes):
-        conclusoes.append({"cor": "ok", "proxima": True, "texto": "Próxima atualização: a branch atual já está na última "
+        conclusoes.append({"cor": "ok", "proxima": True, "downloads": [], "texto": "Próxima atualização: a branch atual já está na última "
                            f"versão publicada pela {UPSTREAM}; não há mudança de Maven pendente"})
 
     pom_tag = ler_pom(git("show", f"{a.tag}:pom.xml")) if a.tag else None
