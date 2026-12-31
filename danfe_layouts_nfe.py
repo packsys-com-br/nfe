@@ -51,7 +51,7 @@ TITULO = "Layouts do DANFE NF-e (jrxml/jasper) e Notas Técnicas"
 # Caminho: os trechos precisam aparecer nessa ordem no fieldDescription, e o último ser a tag final
 # ("gIBSUF/pAliqEfet" aceita "imposto/IBSCBS/gIBSCBS/gIBSUF/gRed/pAliqEfet").
 # "conferir": (arquivo, item, caminho, aviso) exibido quando o layout imprime aquele campo; são regras
-# de cálculo, que a presença do campo não resolve.
+# de cálculo, que a presença do campo não resolve. O layout do modelo já faz esse cálculo.
 REGRAS = [{
     "numero": "2026.010", "versao": (1, 10), "titulo": "DANFE Reforma Tributária (modelo 55)",
     "prazo": "Até 01/2027 (produção)",   # texto da tabela de cronograma da NT
@@ -132,14 +132,21 @@ MODELOS_CONHECIDOS = {
               "4f48333460a89f9a6cb557437f4a8088",         # o mesmo, com acentos corrompidos (bwWeb_aws-cat-git)
               "2518a373261624b8eff5598631caaa72",         # NT 2026.010, novembro/2026 (bwWeb_aws-git)
               "da520517ea26b3ea0c4f56134bc98439",         # NT 2026.010, dezembro/2026 (ipack-git)
-              "264c3641fe14cc15f58f184284063077"},        # modelo atual
+              "264c3641fe14cc15f58f184284063077",         # 28/12/2026, antes dos quadros da página 11 da NT
+              "f76c039106df02402fd075c0f11a6d54",         # 29/12/2026, antes do preço com IBS/CBS/IS
+              "92b5f90e9c304233d97e6052a1c94778",         # 29/12/2026, títulos dos quadros com fundo cinza
+              "be85594b578d8be4c5268cd4d0d3552f",         # 31/12/2026, quadros da página 11 sem o preço com IBS/CBS/IS
+              "2bf3256a7185bb3473e36a7194473f8a"},        # modelo atual
     "danfe_itens": {"9c5141fbfe3a5cf790b2a5af076889e6",   # layout antigo (bwWeb-git)
                     "7b2230bc936d8a821bf7914a5adb2f0b",   # o mesmo, com acentos corrompidos (bwWeb_aws-cat-git)
                     "78a9524387154f3f392ccbdedcb50eca",   # layout antigo (web-service-nfe)
                     "fd71e3ecbb47409e37c63cf300a09d5d",   # NT 2026.010, novembro/2026 (bwWeb_aws-git)
                     "01bea2d24631187b8eead5eb1cfbe7e8",   # NT 2026.010, novembro/2026 (ipack-git)
                     "42ed78b7ce9236e49f6694c136c18b11",   # 28/12/2026, sem os pontinhos nas colunas de tributos
-                    "7c1449a5a476c62222987e3c5c13080e"},  # modelo atual
+                    "7c1449a5a476c62222987e3c5c13080e",   # 28/12/2026, sem os pontinhos em CST/CFOP
+                    "0e22f4fde061645c2a0c1d47a9759dbd",   # 29/12/2026, antes do preço com IBS/CBS/IS
+                    "49b5f17cc46f48f598d19b2c37252304",   # 29/12/2026, título do quadro com fundo cinza
+                    "4574867f5b5b160a6ed063eb926824f6"},  # modelo atual
 }
 
 IGNORAR = {"target", "node_modules", "build", "dist", "out", ".git", ".idea", ".svn"}
@@ -305,8 +312,9 @@ def analisar(nome, arqs):
             declarado = any(atende(c, x) for c in caminhos for x in campos.values())
             faltas.append({"tipo": tipo, "item": item, "campo": rotulo, "tag": caminhos[0],
                            "declarado": declarado})
+        # O layout do modelo já calcula os valores comerciais (variável SOMAR_TRIBUTOS)
         conferir = [{"item": i, "aviso": av} for arq, i, c, av in regra["conferir"]
-                    if arq == nome.lower() and any(atende(c, x) for x in usados.values())]
+                    if "SOMAR_TRIBUTOS}" not in expressoes and arq == nome.lower() and any(atende(c, x) for x in usados.values())]
         r["nts"].append({"numero": regra["numero"], "versao": fmt_versao(regra["versao"]),
                          "exigidos": len(exigidos), "faltas": faltas, "inseridos": inseridos, "conferir": conferir})
     if not r["jasper"]:

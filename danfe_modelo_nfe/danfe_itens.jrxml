@@ -22,6 +22,10 @@
 	</style>
 	<style name="item" forecolor="#000000" hAlign="Left" vAlign="Top" markup="none" fontName="Courier New" fontSize="5" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false" isPdfEmbedded="false"/>
 	<parameter name="P_DADOS_COMPLEMENTARES_2" class="java.lang.String"/>
+	<parameter name="P_SOMAR_TRIBUTOS" class="java.lang.Boolean" isForPrompting="false">
+		<parameterDescription><![CDATA[IBS, CBS e IS cobrados por fora (vNFTot maior que vNF): somar aos valores comerciais (NT 2026.010, itens 4.8 a 4.11).]]></parameterDescription>
+		<defaultValueExpression><![CDATA[Boolean.FALSE]]></defaultValueExpression>
+	</parameter>
 	<parameter name="PONTOS" class="java.lang.String" isForPrompting="false">
 		<defaultValueExpression><![CDATA["............................................................"]]></defaultValueExpression>
 	</parameter>
@@ -226,6 +230,71 @@
 	<field name="Prod_QtdTribIS" class="java.lang.String">
 		<fieldDescription><![CDATA[imposto/IS/qTrib]]></fieldDescription>
 	</field>
+	<field name="Item_IndTot" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/indTot]]></fieldDescription>
+	</field>
+	<field name="Item_Frete" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vFrete]]></fieldDescription>
+	</field>
+	<field name="Item_Seguro" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vSeg]]></fieldDescription>
+	</field>
+	<field name="Item_Desconto" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vDesc]]></fieldDescription>
+	</field>
+	<field name="Item_Outro" class="java.lang.String">
+		<fieldDescription><![CDATA[prod/vOutro]]></fieldDescription>
+	</field>
+	<field name="Item_IBS" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBS/vIBS]]></fieldDescription>
+	</field>
+	<field name="Item_IBSMono" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/vTotIBSMonoItem]]></fieldDescription>
+	</field>
+	<field name="Item_CBSMono" class="java.lang.String">
+		<fieldDescription><![CDATA[imposto/IBSCBS/gIBSCBSMono/vTotCBSMonoItem]]></fieldDescription>
+	</field>
+	<variable name="ITEM_TRIB" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[($F{Item_IBS} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_IBS})).add($F{Prod_ValorCBS} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Prod_ValorCBS})).add($F{Prod_ValorIS} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Prod_ValorIS})).add($F{Item_IBSMono} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_IBSMono})).add($F{Item_CBSMono} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_CBSMono}))]]></variableExpression>
+	</variable>
+	<variable name="ITEM_BASE" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[($F{Prod_Total} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Prod_Total})).subtract($F{Item_Desconto} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Desconto})).add($F{Item_Frete} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Frete})).add($F{Item_Seguro} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Seguro})).add($F{Item_Outro} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Outro}))]]></variableExpression>
+	</variable>
+	<variable name="TRIB_FRETE" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[!$P{P_SOMAR_TRIBUTOS}.booleanValue() || $V{ITEM_BASE}.signum() <= 0 ? java.math.BigDecimal.ZERO : $V{ITEM_TRIB}.multiply($F{Item_Frete} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Frete})).divide($V{ITEM_BASE}, 2, java.math.BigDecimal.ROUND_HALF_UP)]]></variableExpression>
+	</variable>
+	<variable name="TRIB_SEGURO" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[!$P{P_SOMAR_TRIBUTOS}.booleanValue() || $V{ITEM_BASE}.signum() <= 0 ? java.math.BigDecimal.ZERO : $V{ITEM_TRIB}.multiply($F{Item_Seguro} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Seguro})).divide($V{ITEM_BASE}, 2, java.math.BigDecimal.ROUND_HALF_UP)]]></variableExpression>
+	</variable>
+	<variable name="TRIB_DESCONTO" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[!$P{P_SOMAR_TRIBUTOS}.booleanValue() || $V{ITEM_BASE}.signum() <= 0 ? java.math.BigDecimal.ZERO : $V{ITEM_TRIB}.multiply($F{Item_Desconto} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Desconto})).divide($V{ITEM_BASE}, 2, java.math.BigDecimal.ROUND_HALF_UP)]]></variableExpression>
+	</variable>
+	<variable name="TRIB_OUTRO" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[!$P{P_SOMAR_TRIBUTOS}.booleanValue() || $V{ITEM_BASE}.signum() <= 0 ? java.math.BigDecimal.ZERO : $V{ITEM_TRIB}.multiply($F{Item_Outro} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Outro})).divide($V{ITEM_BASE}, 2, java.math.BigDecimal.ROUND_HALF_UP)]]></variableExpression>
+	</variable>
+	<variable name="ITEM_COMERCIAL" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[!$P{P_SOMAR_TRIBUTOS}.booleanValue() ? ($F{Prod_Total} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Prod_Total})) : ($F{Prod_Total} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Prod_Total})).add($V{ITEM_TRIB}).subtract($V{TRIB_FRETE}).subtract($V{TRIB_SEGURO}).subtract($V{TRIB_OUTRO}).add($V{TRIB_DESCONTO})]]></variableExpression>
+	</variable>
+	<variable name="TOT_PRODUTOS" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA["0".equals($F{Item_IndTot}) ? java.math.BigDecimal.ZERO : $V{ITEM_COMERCIAL}]]></variableExpression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
+	<variable name="TOT_FRETE" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA["0".equals($F{Item_IndTot}) ? java.math.BigDecimal.ZERO : ($F{Item_Frete} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Frete})).add($V{TRIB_FRETE})]]></variableExpression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
+	<variable name="TOT_SEGURO" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA["0".equals($F{Item_IndTot}) ? java.math.BigDecimal.ZERO : ($F{Item_Seguro} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Seguro})).add($V{TRIB_SEGURO})]]></variableExpression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
+	<variable name="TOT_DESCONTO" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA["0".equals($F{Item_IndTot}) ? java.math.BigDecimal.ZERO : ($F{Item_Desconto} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Desconto})).add($V{TRIB_DESCONTO})]]></variableExpression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
+	<variable name="TOT_OUTRO" class="java.math.BigDecimal" calculation="Sum">
+		<variableExpression><![CDATA["0".equals($F{Item_IndTot}) ? java.math.BigDecimal.ZERO : ($F{Item_Outro} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Item_Outro})).add($V{TRIB_OUTRO})]]></variableExpression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
 	<variable name="TEM_MONO" class="java.lang.Boolean">
 		<variableExpression><![CDATA[Boolean.valueOf($F{Mono_IBS_adRem} != null || $F{Mono_IBS_aliqUF} != null || $F{Mono_IBS_aliqMun} != null || $F{Mono_IBS_valorReten} != null || $F{Mono_IBS_valorRet} != null || $F{Mono_CBS_adRem} != null || $F{Mono_CBS_aliq} != null || $F{Mono_CBS_valorReten} != null || $F{Mono_CBS_valorRet} != null)]]></variableExpression>
 	</variable>
@@ -370,6 +439,13 @@
 				<text><![CDATA[CST]]></text>
 			</staticText>
 			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="147" y="1" width="24" height="6"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Prod_CST} == null ? $F{Prod_CSOSN} : ($F{Prod_Orig} == null ? $F{Prod_CST} : $F{Prod_Orig}+$F{Prod_CST} )) == null ? null : $P{PONTOS}.substring(0, Math.max(0, (int) ((23.4 - 2.78 * ($F{Prod_CST} == null ? $F{Prod_CSOSN} : ($F{Prod_Orig} == null ? $F{Prod_CST} : $F{Prod_Orig}+$F{Prod_CST} )).length()) / 1.39)))]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
 				<reportElement style="item" x="135" y="1" width="36" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
@@ -380,6 +456,13 @@
 				<textElement textAlignment="Left"/>
 				<text><![CDATA[CFOP]]></text>
 			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="item" x="151" y="7" width="20" height="6"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" pdfFontName="Helvetica"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[($F{Prod_CFOP}) == null ? null : $P{PONTOS}.substring(0, Math.max(0, (int) ((19.4 - 2.78 * ($F{Prod_CFOP}).length()) / 1.39)))]]></textFieldExpression>
+			</textField>
 			<textField isBlankWhenNull="true">
 				<reportElement style="item" x="135" y="7" width="36" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
@@ -418,7 +501,7 @@
 				<reportElement style="item" x="211" y="1" width="46" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
-				<textFieldExpression class="java.lang.Double"><![CDATA[Double.valueOf($F{Prod_Valor})]]></textFieldExpression>
+				<textFieldExpression class="java.math.BigDecimal"><![CDATA[$P{P_SOMAR_TRIBUTOS}.booleanValue() && ($F{Prod_Quantidade} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Prod_Quantidade})).signum() > 0 ? $V{ITEM_COMERCIAL}.divide(($F{Prod_Quantidade} == null ? java.math.BigDecimal.ZERO : new java.math.BigDecimal($F{Prod_Quantidade})), 10, java.math.BigDecimal.ROUND_HALF_UP) : new java.math.BigDecimal($F{Prod_Valor})]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00##" isBlankWhenNull="true">
 				<reportElement style="item" x="211" y="13" width="46" height="6">
@@ -432,7 +515,7 @@
 				<reportElement style="item" x="257" y="1" width="48" height="6"/>
 				<box leftPadding="1" rightPadding="1"/>
 				<textElement textAlignment="Right"/>
-				<textFieldExpression class="java.lang.Double"><![CDATA[Double.valueOf($F{Prod_Total})]]></textFieldExpression>
+				<textFieldExpression class="java.math.BigDecimal"><![CDATA[$V{ITEM_COMERCIAL}]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement style="item" x="306" y="1" width="74" height="6" forecolor="#666666"/>

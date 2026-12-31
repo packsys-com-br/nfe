@@ -66,6 +66,9 @@
 	<field name="Protocolo" class="java.lang.String">
 		<fieldDescription><![CDATA[/nfeProc/protNFe/infProt/nProt]]></fieldDescription>
 	</field>
+	<field name="DataProtocolo" class="java.lang.String">
+		<fieldDescription><![CDATA[/nfeProc/protNFe/infProt/dhRecbto]]></fieldDescription>
+	</field>
 	<field name="Versao" class="java.lang.String">
 		<fieldDescription><![CDATA[nfeProc/NFe/infNFe/ide/verProc]]></fieldDescription>
 	</field>
@@ -351,6 +354,14 @@
 	<field name="ValorCBSMonoReten" class="java.lang.String">
 		<fieldDescription><![CDATA[nfeProc/NFe/infNFe/total/IBSCBSTot/gMono/vCBSMonoReten]]></fieldDescription>
 	</field>
+	<variable name="SOMAR_TRIBUTOS" class="java.lang.Boolean">
+		<variableExpression><![CDATA[Boolean.valueOf($F{ValorNFTot} != null && $F{ValorNF} != null && new java.math.BigDecimal($F{ValorNFTot}).compareTo(new java.math.BigDecimal($F{ValorNF})) > 0)]]></variableExpression>
+	</variable>
+	<variable name="TOT_PRODUTOS" class="java.math.BigDecimal" calculation="System"/>
+	<variable name="TOT_FRETE" class="java.math.BigDecimal" calculation="System"/>
+	<variable name="TOT_SEGURO" class="java.math.BigDecimal" calculation="System"/>
+	<variable name="TOT_DESCONTO" class="java.math.BigDecimal" calculation="System"/>
+	<variable name="TOT_OUTRO" class="java.math.BigDecimal" calculation="System"/>
 	<variable name="INFORMACOES_COMP" class="java.lang.String">
 		<variableExpression><![CDATA[($F{Informacoes} != null ? $F{Informacoes} : "") + ($F{InformacoesAoSisco} != null ? "\nInformações Adicionais de Interesse do Fisco: "+$F{InformacoesAoSisco} : "")]]></variableExpression>
 	</variable>
@@ -603,7 +614,7 @@ $F{Emi_CNPJ}.substring(12,14)]]></textFieldExpression>
 				<textElement>
 					<font fontName="Courier New" size="7"/>
 				</textElement>
-				<textFieldExpression class="java.lang.String"><![CDATA[$F{Protocolo}]]></textFieldExpression>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{Protocolo} == null ? null : $F{Protocolo} + ($F{DataProtocolo} != null && $F{DataProtocolo}.length() >= 19 ? " - " + $F{DataProtocolo}.substring(8,10) + "/" + $F{DataProtocolo}.substring(5,7) + "/" + $F{DataProtocolo}.substring(0,4) + " " + $F{DataProtocolo}.substring(11,19) : "")]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
 				<reportElement style="dados" x="347" y="48" width="218" height="18"/>
@@ -955,199 +966,208 @@ $F{Dest_CPF}.substring(6,9) + "-" + $F{Dest_CPF}.substring(9,11)]]></textFieldEx
 			</frame>
 		</band>
 		<band height="58">
-			<rectangle radius="3">
-				<reportElement style="borda" x="113" y="9" width="113" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="339" y="9" width="113" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="452" y="9" width="113" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="0" y="9" width="113" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="226" y="9" width="113" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="94" y="33" width="94" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="282" y="33" width="94" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="376" y="33" width="94" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="0" y="33" width="94" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="188" y="33" width="94" height="24"/>
-			</rectangle>
-			<rectangle radius="3">
-				<reportElement style="borda" x="470" y="33" width="95" height="24"/>
-			</rectangle>
 			<staticText>
-				<reportElement style="campoPequeno" x="2" y="11" width="111" height="6"/>
+				<reportElement style="campoPequeno" x="2" y="1" width="563" height="7"/>
 				<textElement>
-					<font fontName="Courier New"/>
+					<font fontName="Courier New" size="5" isBold="true" isItalic="false"/>
 				</textElement>
-				<text><![CDATA[BASE DE CALCULO DO ICMS]]></text>
+				<text><![CDATA[TOTAL DOS PRODUTOS E TOTAL DA NOTA]]></text>
 			</staticText>
+			<rectangle radius="3">
+				<reportElement style="borda" x="0" y="10" width="113" height="24"/>
+			</rectangle>
 			<staticText>
-				<reportElement style="campoPequeno" x="115" y="11" width="111" height="6"/>
-				<textElement>
-					<font fontName="Courier New"/>
-				</textElement>
-				<text><![CDATA[VALOR DO ICMS]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="228" y="11" width="111" height="6"/>
-				<textElement>
-					<font fontName="Courier New"/>
-				</textElement>
-				<text><![CDATA[BASE DE CALCULO DO ICMS SUBST.]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="341" y="11" width="111" height="6"/>
-				<textElement>
-					<font fontName="Courier New"/>
-				</textElement>
-				<text><![CDATA[VALOR DO ICMS SUBST.]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="454" y="11" width="111" height="6"/>
+				<reportElement style="campoPequeno" x="2" y="12" width="111" height="6"/>
 				<textElement>
 					<font fontName="Courier New"/>
 				</textElement>
 				<text><![CDATA[VALOR TOTAL DOS PRODUTOS]]></text>
 			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="2" y="0" width="563" height="7"/>
-				<textElement>
-					<font fontName="Courier New" size="5" isBold="true" isItalic="false"/>
+			<textField evaluationTime="Report" pattern="#,##0.00">
+				<reportElement style="dados" x="2" y="18" width="107" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New" size="7"/>
 				</textElement>
-				<text><![CDATA[CALCULO DO IMPOSTO]]></text>
-			</staticText>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$V{SOMAR_TRIBUTOS}.booleanValue() && $V{TOT_PRODUTOS} != null ? $V{TOT_PRODUTOS}.doubleValue() : $F{ValorProdutos} == null ? 0.00 : Double.parseDouble($F{ValorProdutos})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="3">
+				<reportElement style="borda" x="113" y="10" width="113" height="24"/>
+			</rectangle>
 			<staticText>
-				<reportElement style="campoPequeno" x="284" y="35" width="92" height="6"/>
-				<textElement>
-					<font fontName="Courier New"/>
-				</textElement>
-				<text><![CDATA[OUTRAS DESPESAS ACESSÓRIAS]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="378" y="35" width="92" height="6"/>
-				<textElement>
-					<font fontName="Courier New"/>
-				</textElement>
-				<text><![CDATA[VALOR TOTAL DO IPI]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="472" y="35" width="92" height="6"/>
-				<textElement>
-					<font fontName="Courier New" isBold="true"/>
-				</textElement>
-				<text><![CDATA[VALOR TOTAL DA NOTA]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="96" y="35" width="92" height="6"/>
-				<textElement>
-					<font fontName="Courier New"/>
-				</textElement>
-				<text><![CDATA[VALOR DO SEGURO]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="190" y="35" width="92" height="6"/>
-				<textElement>
-					<font fontName="Courier New"/>
-				</textElement>
-				<text><![CDATA[DESCONTO]]></text>
-			</staticText>
-			<staticText>
-				<reportElement style="campoPequeno" x="2" y="35" width="92" height="6"/>
+				<reportElement style="campoPequeno" x="115" y="12" width="111" height="6"/>
 				<textElement>
 					<font fontName="Courier New"/>
 				</textElement>
 				<text><![CDATA[VALOR DO FRETE]]></text>
 			</staticText>
+			<textField evaluationTime="Report" pattern="#,##0.00">
+				<reportElement style="dados" x="115" y="18" width="107" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New" size="7"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$V{SOMAR_TRIBUTOS}.booleanValue() && $V{TOT_FRETE} != null ? $V{TOT_FRETE}.doubleValue() : $F{ValorFrete} == null ? 0.00 : Double.parseDouble($F{ValorFrete})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="3">
+				<reportElement style="borda" x="226" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="228" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[VALOR DO SEGURO]]></text>
+			</staticText>
+			<textField evaluationTime="Report" pattern="#,##0.00">
+				<reportElement style="dados" x="228" y="18" width="107" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New" size="7"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$V{SOMAR_TRIBUTOS}.booleanValue() && $V{TOT_SEGURO} != null ? $V{TOT_SEGURO}.doubleValue() : $F{ValorSeguro} == null ? 0.00 : Double.parseDouble($F{ValorSeguro})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="3">
+				<reportElement style="borda" x="339" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="341" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[DESCONTO]]></text>
+			</staticText>
+			<textField evaluationTime="Report" pattern="#,##0.00">
+				<reportElement style="dados" x="341" y="18" width="107" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New" size="7"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$V{SOMAR_TRIBUTOS}.booleanValue() && $V{TOT_DESCONTO} != null ? $V{TOT_DESCONTO}.doubleValue() : $F{ValorDesconto} == null ? 0.00 : Double.parseDouble($F{ValorDesconto})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="3">
+				<reportElement style="borda" x="452" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="454" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[OUTRAS DESPESAS]]></text>
+			</staticText>
+			<textField evaluationTime="Report" pattern="#,##0.00">
+				<reportElement style="dados" x="454" y="18" width="107" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New" size="7"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$V{SOMAR_TRIBUTOS}.booleanValue() && $V{TOT_OUTRO} != null ? $V{TOT_OUTRO}.doubleValue() : $F{ValorOutro} == null ? 0.00 : Double.parseDouble($F{ValorOutro})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="3">
+				<reportElement style="borda" x="0" y="34" width="565" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="2" y="36" width="563" height="6"/>
+				<textElement>
+					<font fontName="Courier New" isBold="true"/>
+				</textElement>
+				<text><![CDATA[VALOR TOTAL DA NOTA]]></text>
+			</staticText>
 			<textField pattern="#,##0.00">
-				<reportElement style="dados" x="2" y="17" width="109" height="16"/>
-				<textElement textAlignment="Right">
-					<font fontName="Courier New" size="7"/>
-				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorBase} == null ? 0.00 : Double.parseDouble($F{ValorBase})]]></textFieldExpression>
-			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" mode="Transparent" x="113" y="17" width="109" height="16" forecolor="#000000" backcolor="#FFFFFF"/>
-				<textElement textAlignment="Right" verticalAlignment="Middle" rotation="None" markup="styled">
-					<font fontName="Courier New" size="7" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false" pdfEncoding="Cp1252"/>
-				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorICMS} == null ? 0.00 : Double.parseDouble($F{ValorICMS})]]></textFieldExpression>
-			</textField>
-			<textField pattern="#,##0.00">
-				<reportElement style="dados" x="454" y="17" width="109" height="16"/>
-				<textElement textAlignment="Right">
-					<font fontName="Courier New" size="7"/>
-				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorProdutos} == null ? 0.00 : Double.parseDouble($F{ValorProdutos})]]></textFieldExpression>
-			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" x="228" y="17" width="109" height="16"/>
-				<textElement textAlignment="Right">
-					<font fontName="Courier New" size="7"/>
-				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorBaseST} == null ? 0.00 : Double.parseDouble($F{ValorBaseST})]]></textFieldExpression>
-			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" x="284" y="41" width="90" height="16"/>
-				<textElement textAlignment="Right">
-					<font fontName="Courier New" size="7"/>
-				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorOutro} == null ? 0.00 : Double.parseDouble($F{ValorOutro})]]></textFieldExpression>
-			</textField>
-			<textField pattern="#,##0.00">
-				<reportElement style="dados" x="472" y="41" width="90" height="16"/>
+				<reportElement style="dados" x="2" y="42" width="559" height="16"/>
 				<textElement textAlignment="Right">
 					<font fontName="Courier New" size="7" isBold="true"/>
 				</textElement>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorNFTot} != null ? Double.parseDouble($F{ValorNFTot}) : $F{ValorNF} == null ? 0.00 : Double.parseDouble($F{ValorNF})]]></textFieldExpression>
 			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" x="378" y="41" width="90" height="16"/>
+		</band>
+		<band height="34">
+			<staticText>
+				<reportElement style="campoPequeno" x="2" y="1" width="563" height="7"/>
+				<textElement>
+					<font fontName="Courier New" size="5" isBold="true" isItalic="false"/>
+				</textElement>
+				<text><![CDATA[TOTAL DO ICMS / IPI]]></text>
+			</staticText>
+			<rectangle radius="3">
+				<reportElement style="borda" x="0" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="2" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[BASE DE CÁLCULO DO ICMS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00">
+				<reportElement style="dados" x="2" y="18" width="107" height="16"/>
 				<textElement textAlignment="Right">
 					<font fontName="Courier New" size="7"/>
 				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorIPI} == null ? 0.00 : Double.parseDouble($F{ValorIPI})]]></textFieldExpression>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorBase} == null ? 0.00 : Double.parseDouble($F{ValorBase})]]></textFieldExpression>
 			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" x="96" y="41" width="90" height="16"/>
+			<rectangle radius="3">
+				<reportElement style="borda" x="113" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="115" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[VALOR DO ICMS]]></text>
+			</staticText>
+			<textField pattern="#,##0.00">
+				<reportElement style="dados" x="115" y="18" width="107" height="16"/>
 				<textElement textAlignment="Right">
 					<font fontName="Courier New" size="7"/>
 				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorSeguro} == null ? 0.00 : Double.parseDouble($F{ValorSeguro})]]></textFieldExpression>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorICMS} == null ? 0.00 : Double.parseDouble($F{ValorICMS})]]></textFieldExpression>
 			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" x="2" y="41" width="90" height="16"/>
+			<rectangle radius="3">
+				<reportElement style="borda" x="226" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="228" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[BASE DE CÁLCULO DO ICMS ST]]></text>
+			</staticText>
+			<textField pattern="#,##0.00">
+				<reportElement style="dados" x="228" y="18" width="107" height="16"/>
 				<textElement textAlignment="Right">
 					<font fontName="Courier New" size="7"/>
 				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorFrete} == null ? 0.00 : Double.parseDouble($F{ValorFrete})]]></textFieldExpression>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorBaseST} == null ? 0.00 : Double.parseDouble($F{ValorBaseST})]]></textFieldExpression>
 			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" x="190" y="41" width="90" height="16"/>
-				<textElement textAlignment="Right">
-					<font fontName="Courier New" size="7"/>
+			<rectangle radius="3">
+				<reportElement style="borda" x="339" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="341" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
 				</textElement>
-				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorDesconto} == null ? 0.00 : Double.parseDouble($F{ValorDesconto})]]></textFieldExpression>
-			</textField>
-			<textField pattern="#,##0.00" isBlankWhenNull="false">
-				<reportElement style="dados" x="341" y="17" width="108" height="16"/>
+				<text><![CDATA[VALOR DO ICMS ST]]></text>
+			</staticText>
+			<textField pattern="#,##0.00">
+				<reportElement style="dados" x="341" y="18" width="107" height="16"/>
 				<textElement textAlignment="Right">
 					<font fontName="Courier New" size="7"/>
 				</textElement>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorST} == null ? 0.00 : Double.parseDouble($F{ValorST})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="3">
+				<reportElement style="borda" x="452" y="10" width="113" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="454" y="12" width="111" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[VALOR DO IPI]]></text>
+			</staticText>
+			<textField pattern="#,##0.00">
+				<reportElement style="dados" x="454" y="18" width="107" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New" size="7"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorIPI} == null ? 0.00 : Double.parseDouble($F{ValorIPI})]]></textFieldExpression>
 			</textField>
 		</band>
 		<band height="24">
@@ -1438,6 +1458,83 @@ $F{Dest_CPF}.substring(6,9) + "-" + $F{Dest_CPF}.substring(9,11)]]></textFieldEx
 					<font fontName="Courier New" size="7"/>
 				</textElement>
 				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ValorCBSMonoReten} == null ? 0.00 : Double.parseDouble($F{ValorCBSMonoReten})]]></textFieldExpression>
+			</textField>
+		</band>
+		<band height="34">
+			<rectangle radius="3">
+				<reportElement style="borda" x="0" y="10" width="141" height="24"/>
+			</rectangle>
+			<rectangle radius="3">
+				<reportElement style="borda" x="141" y="10" width="141" height="24"/>
+			</rectangle>
+			<rectangle radius="3">
+				<reportElement style="borda" x="282" y="10" width="141" height="24"/>
+			</rectangle>
+			<rectangle radius="3">
+				<reportElement style="borda" x="423" y="10" width="142" height="24"/>
+			</rectangle>
+			<staticText>
+				<reportElement style="campoPequeno" x="2" y="1" width="563" height="7"/>
+				<textElement>
+					<font fontName="Courier New" size="5" isBold="true" isItalic="false"/>
+				</textElement>
+				<text><![CDATA[CÁLCULO DO ISSQN]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="2" y="12" width="139" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[INSCRIÇÃO MUNICIPAL]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="143" y="12" width="139" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[VALOR TOTAL DOS SERVIÇOS]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="284" y="12" width="139" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[BASE DE CÁLCULO DO ISSQN]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="campoPequeno" x="426" y="12" width="139" height="6"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<text><![CDATA[VALOR DO ISSQN]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement style="dados" x="2" y="18" width="139" height="16"/>
+				<textElement>
+					<font fontName="Courier New"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{Emi_IM}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="dados" x="141" y="18" width="137" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ISSQN_Total} != null ? Double.parseDouble($F{ISSQN_Total}) : null]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="dados" x="284" y="18" width="137" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ISSQN_Base} != null ? Double.parseDouble($F{ISSQN_Base}) : null]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
+				<reportElement style="dados" x="426" y="18" width="138" height="16"/>
+				<textElement textAlignment="Right">
+					<font fontName="Courier New"/>
+				</textElement>
+				<textFieldExpression class="java.lang.Double"><![CDATA[$F{ISSQN_Valor} != null ? Double.parseDouble($F{ISSQN_Valor}) : null]]></textFieldExpression>
 			</textField>
 		</band>
 		<band height="83">
@@ -2068,7 +2165,15 @@ $F{EntregaFone}.trim())]]></textFieldExpression>
 				<subreportParameter name="P_DADOS_COMPLEMENTARES_2">
 					<subreportParameterExpression><![CDATA[$V{DADOS_COMPLEMENTARES_2}]]></subreportParameterExpression>
 				</subreportParameter>
+				<subreportParameter name="P_SOMAR_TRIBUTOS">
+					<subreportParameterExpression><![CDATA[$V{SOMAR_TRIBUTOS}]]></subreportParameterExpression>
+				</subreportParameter>
 				<dataSourceExpression><![CDATA[((net.sf.jasperreports.engine.data.JRXmlDataSource)$P{REPORT_DATA_SOURCE}).subDataSource("/nfeProc/NFe/infNFe/det")]]></dataSourceExpression>
+				<returnValue subreportVariable="TOT_PRODUTOS" toVariable="TOT_PRODUTOS"/>
+				<returnValue subreportVariable="TOT_FRETE" toVariable="TOT_FRETE"/>
+				<returnValue subreportVariable="TOT_SEGURO" toVariable="TOT_SEGURO"/>
+				<returnValue subreportVariable="TOT_DESCONTO" toVariable="TOT_DESCONTO"/>
+				<returnValue subreportVariable="TOT_OUTRO" toVariable="TOT_OUTRO"/>
 				<subreportExpression class="java.lang.String"><![CDATA["danfe_itens.jasper"]]></subreportExpression>
 			</subreport>
 		</band>
@@ -2091,116 +2196,41 @@ $F{EntregaFone}.trim())]]></textFieldExpression>
 		</band>
 	</columnFooter>
 	<pageFooter>
-		<band height="136" splitType="Stretch">
+		<band height="102" splitType="Stretch">
 			<printWhenExpression><![CDATA[$V{PAGE_NUMBER} == 1 ? true : false]]></printWhenExpression>
 			<frame>
-				<reportElement positionType="Float" stretchType="RelativeToTallestObject" mode="Transparent" x="0" y="0" width="565" height="136" isRemoveLineWhenBlank="true">
+				<reportElement positionType="Float" stretchType="RelativeToTallestObject" mode="Transparent" x="0" y="0" width="565" height="102" isRemoveLineWhenBlank="true">
 					<printWhenExpression><![CDATA[new Boolean($V{PAGE_NUMBER}.intValue() == 1)]]></printWhenExpression>
 				</reportElement>
 				<rectangle radius="3">
-					<reportElement style="borda" x="0" y="10" width="141" height="24"/>
+					<reportElement style="borda" x="0" y="11" width="364" height="91"/>
 				</rectangle>
 				<rectangle radius="3">
-					<reportElement style="borda" x="141" y="10" width="141" height="24"/>
-				</rectangle>
-				<rectangle radius="3">
-					<reportElement style="borda" x="282" y="10" width="141" height="24"/>
-				</rectangle>
-				<rectangle radius="3">
-					<reportElement style="borda" x="423" y="10" width="142" height="24"/>
-				</rectangle>
-				<rectangle radius="3">
-					<reportElement style="borda" x="0" y="45" width="364" height="91"/>
-				</rectangle>
-				<rectangle radius="3">
-					<reportElement style="borda" x="364" y="45" width="201" height="91"/>
+					<reportElement style="borda" x="364" y="11" width="201" height="91"/>
 				</rectangle>
 				<staticText>
 					<reportElement style="campoPequeno" x="2" y="2" width="563" height="7"/>
-					<textElement>
-						<font fontName="Courier New" size="5" isBold="true" isItalic="false"/>
-					</textElement>
-					<text><![CDATA[CALCULO DO ISSQN]]></text>
-				</staticText>
-				<staticText>
-					<reportElement style="campoPequeno" x="2" y="12" width="139" height="6"/>
-					<textElement>
-						<font fontName="Courier New"/>
-					</textElement>
-					<text><![CDATA[INSCRIÇÃO MUNICIPAL]]></text>
-				</staticText>
-				<staticText>
-					<reportElement style="campoPequeno" x="143" y="12" width="139" height="6"/>
-					<textElement>
-						<font fontName="Courier New"/>
-					</textElement>
-					<text><![CDATA[VALOR TOTAL DOS SERVIÇOS]]></text>
-				</staticText>
-				<staticText>
-					<reportElement style="campoPequeno" x="284" y="12" width="139" height="6"/>
-					<textElement>
-						<font fontName="Courier New"/>
-					</textElement>
-					<text><![CDATA[BASE DE CALCULO DO ISSQN]]></text>
-				</staticText>
-				<staticText>
-					<reportElement style="campoPequeno" x="426" y="12" width="139" height="6"/>
-					<textElement>
-						<font fontName="Courier New"/>
-					</textElement>
-					<text><![CDATA[VALOR DO ISSQN]]></text>
-				</staticText>
-				<staticText>
-					<reportElement style="campoPequeno" x="2" y="36" width="563" height="7"/>
 					<textElement>
 						<font fontName="Courier New" size="6" isBold="true" isItalic="false"/>
 					</textElement>
 					<text><![CDATA[DADOS ADICIONAIS]]></text>
 				</staticText>
 				<staticText>
-					<reportElement style="campoPequeno" x="2" y="47" width="362" height="6"/>
+					<reportElement style="campoPequeno" x="2" y="13" width="362" height="6"/>
 					<textElement>
 						<font fontName="Courier New"/>
 					</textElement>
 					<text><![CDATA[INFORMAÇÕES COMPLEMENTARES]]></text>
 				</staticText>
 				<staticText>
-					<reportElement style="campoPequeno" x="366" y="47" width="198" height="6"/>
+					<reportElement style="campoPequeno" x="366" y="13" width="198" height="6"/>
 					<textElement>
 						<font fontName="Courier New"/>
 					</textElement>
 					<text><![CDATA[RESERVADO AO FISCO]]></text>
 				</staticText>
 				<textField isBlankWhenNull="true">
-					<reportElement style="dados" x="2" y="18" width="139" height="16"/>
-					<textElement>
-						<font fontName="Courier New"/>
-					</textElement>
-					<textFieldExpression class="java.lang.String"><![CDATA[$F{Emi_IM}]]></textFieldExpression>
-				</textField>
-				<textField pattern="#,##0.00" isBlankWhenNull="true">
-					<reportElement style="dados" x="141" y="18" width="137" height="16"/>
-					<textElement textAlignment="Right">
-						<font fontName="Courier New"/>
-					</textElement>
-					<textFieldExpression class="java.lang.Double"><![CDATA[$F{ISSQN_Total} != null ? Double.parseDouble($F{ISSQN_Total}) : null]]></textFieldExpression>
-				</textField>
-				<textField pattern="#,##0.00" isBlankWhenNull="true">
-					<reportElement style="dados" x="284" y="18" width="137" height="16"/>
-					<textElement textAlignment="Right">
-						<font fontName="Courier New"/>
-					</textElement>
-					<textFieldExpression class="java.lang.Double"><![CDATA[$F{ISSQN_Base} != null ? Double.parseDouble($F{ISSQN_Base}) : null]]></textFieldExpression>
-				</textField>
-				<textField pattern="#,##0.00" isBlankWhenNull="true">
-					<reportElement style="dados" x="426" y="18" width="138" height="16"/>
-					<textElement textAlignment="Right">
-						<font fontName="Courier New"/>
-					</textElement>
-					<textFieldExpression class="java.lang.Double"><![CDATA[$F{ISSQN_Valor} != null ? Double.parseDouble($F{ISSQN_Valor}) : null]]></textFieldExpression>
-				</textField>
-				<textField isBlankWhenNull="true">
-					<reportElement style="dados" x="4" y="53" width="358" height="83"/>
+					<reportElement style="dados" x="4" y="19" width="358" height="83"/>
 					<textElement verticalAlignment="Top">
 						<font fontName="Courier New" size="7" isItalic="false"/>
 					</textElement>
