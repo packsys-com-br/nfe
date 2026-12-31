@@ -40,7 +40,7 @@ public class NFNotaInfoItemProdutoIdentificacao extends DFBase {
     /**
      * @deprecated o leiaute permite ate 500 ocorrencias; use {@link #getCodigos()}. Retorna a primeira.
      */
-    @Deprecated(since = "PL_010i_v1.03")
+    @Deprecated
     public String getCodigo() {
         return this.codigos == null || this.codigos.isEmpty() ? null : this.codigos.get(0);
     }
@@ -48,7 +48,7 @@ public class NFNotaInfoItemProdutoIdentificacao extends DFBase {
     /**
      * @deprecated o leiaute permite ate 500 ocorrencias; use {@link #setCodigos(List)}.
      */
-    @Deprecated(since = "PL_010i_v1.03")
+    @Deprecated
     public void setCodigo(final String codigo) {
         this.setCodigos(codigo == null ? null : Collections.singletonList(codigo));
     }
